@@ -1,20 +1,33 @@
-# 理光 GR IV：片上 CEVA-CV AI DSP 协处理器唤醒与混合深度学习自动对焦固件补丁
+# 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦研究
 
-> **[项目状态：前沿探索中 / WIP — 已发布版本实机验证均未通过]**  
-> 目前已发布的版本（截至 `v1.2.19-step2d-k3-spresize`）**实机验证均未通过**，仍处于唤醒休眠 **CEVA-CV AI DSP** 协处理器的持续调试探索阶段，请勿作为日常稳定固件刷写。  
-> 如需立即可用的 GR IV（1.20 / 1.21）主体识别对焦，推荐直接使用 **[Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod)** 内置的轻量 ARM CPU 主体识别功能（PR #59）。
+> **[活跃开发已迁移 -> GRMod v1.21 Fork 分支（`feat/v121-dsp-subjectaf`）]**  
+> **GR IV v1.21 片上 CEVA-XM4 硬件 DSP 主体识别 AF** 的后续开发已全面迁移至 GRMod 兼容架构分支：  
+> **[cqkking/Ricoh-GRMod — `feat/v121-dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)**
+>
+> **从本仓库独立补丁器（`v1.0.0`–`v1.2.19`）迁移至 GRMod 的核心原因：**
+> 1. **根治 `v1.2.17`–`v1.2.19` 实景识别率与漂移问题**：静态反汇编已确认 GR IV 的 AHIP 帧缓冲 `[slot+0x08]`/`[slot+0x0c]` 并非平面 U/V（导致色度异常与点采样混叠）。接入 GRMod `afplain` 管线后，直接复用其经过实机验证的 **LiveView NV12 2×2 区域均值 `96×64` RGB 取帧**（`stock_tier_lv.h` / `s1_sample_thumb`）与原生对焦框注入通路（`0x5360f510`）。
+> 2. **与 GRMod 0.9.10 全套补丁共存（免恢复出厂设置）**：以位置无关 C 模块（`dsp_subject_net.c`）+ 5 处已核实的 v1.21 `DspService::LoadDsp` ROM 修复字尾部追加，可与 GRMod 其余所有补丁一键共同打包，无需回退原厂固件。
+> 3. **本仓库定位**：保留为 **Milbeaut M10V / CEVA-XM4 底层逆向研究归档、K-3 III DSP 资源切分工具（`DF_EX.BIN` / `DF_ID_S.BIN` / `DF_IP.BIN` / `k3_desc.bin`）以及 `v1.0.0`–`v1.2.19` 历史探索记录**。
+>
+> *（如需无需 SD 卡 DSP 文件的轻量 ARM CPU 主体识别，可直接使用上游 [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59。）*
 
 [English](README.md) | [简体中文](README_CN.md)
 
 [![平台: Socionext Milbeaut M10V](https://img.shields.io/badge/平台-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![适配固件: Ricoh GR IV v1.20](https://img.shields.io/badge/目标固件-v1.20%20fwdc248b.bin-green.svg)](#)
-[![版本: v1.2.5](https://img.shields.io/badge/版本-v1.2.5-blue.svg)](#)
-[![架构: ARM Cortex-A7 + CEVA-CV DSP](https://img.shields.io/badge/芯片架构-ARMv7%20%2B%20CEVA--CV%20DSP-orange.svg)](#)
-[![状态: 纯 K-3 III 深度学习独占验证通过](https://img.shields.io/badge/验证状态-纯%20K--3%20III%20深度学习独占%20%26%20双框遥测诊断%20(v1.2.5)-brightgreen.svg)](#)
+[![活跃分支: cqkking/Ricoh-GRMod](https://img.shields.io/badge/活跃分支-cqkking%2FRicoh--GRMod%20(feat%2Fv121--dsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)
+[![适配固件: GR IV v1.21 (GRMod) / v1.20 (历史)](https://img.shields.io/badge/目标固件-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(历史)-green.svg)](#)
+[![架构: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/芯片架构-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![开源协议: MIT](https://img.shields.io/badge/协议-MIT-blue.svg)](#)
 
-本项目是针对 **理光 GR IV (GR4)** 数码相机的非官方底层固件扩展补丁。它通过破译芯片内存映射与二进制驱动协议，成功激活了片上完全闲置的 **CEVA-CV 矢量 AI DSP 硬件协处理器**（物理基地址 `0x41000000`），构建了**相机原生 FotoNation 60 fps 硬件人脸/人眼极速跟踪**与**宾得旗舰单反 Pentax K-3 Mark III 深度学习主体识别卷积神经网络**相融合的真·混合自动对焦（Hybrid AF）系统，并直连挂接进 GR4 原生的 165 点片上相位差检测自动对焦（PDAF）管线。
+### 仓库目录结构
 
+- `src/dsp_ai/`：K-3 III `06_DSP.bin` 切分工具（`dsp_splitter.py`）、728 字节描述符（`k3_desc.bin`）、均值/方差张量及历史 `v1.0.0`–`v1.2.19` 独立补丁脚本。
+- `docs/` 与 `docs/release-notes/`：硬件/协议分析文档、排障记录及全版本发布说明（`v1.0.3`–`v1.2.18`）。
+- `tests/`：历史版本离线 Unicorn 仿真与静态验证单测。
+- `tools/`、`analysis/`、`archive/`：逆向辅助脚本、内存清单与早期阶段归档。
+- **SD 卡根目录所需 DSP 文件（历史版本与 `GRMod-0.9.10-ceva` 通用）**：`DF_EX.BIN`（`5,251,648` 字节）、`DF_ID_S.BIN`（`65,536` 字节）、`DF_IP.BIN`（`16,384` 字节）。
+
+本项目是针对 **理光 GR IV (GR4)** 数码相机的非官方底层固件研究仓库，记录了唤醒片上闲置 **CEVA-XM4 矢量 AI DSP 硬件协处理器**（物理基地址 `0x41000000`）并移植 **Pentax K-3 Mark III 深度学习主体识别神经网络** 的完整逆向与验证过程。
 ---
 
 ## 1. 突破性发现：芯片底层硬件真相
@@ -38,11 +51,11 @@ Socionext Milbeaut M10V 异构多核处理器芯片
 ├────────────────────────────────────────────────────────────────────────┤
 │  CEVA-CV 矢量 AI DSP 协处理器 [0x41000000] (512-bit SIMD / VLIW)        │
 │  ├── 物理 MMU 映射窗口: 0x41000000 (8 MB 强顺序普通共享内存)            │
-│  ├── DF_EX.BIN   (0x51200000, 5,251,648 字节) — CEVA-CV 算子库 + 1.14M │
-│  │   ├── 分块 0 (0x51200000, 4,112,384 字节) — CEVA-CV 矢量数学核心    │
-│  │   └── 分块 1 (0x516c0000, 1,139,232 字节) — K-3 III 深度神经网络权重 │
-│  ├── DF_ID_S.BIN (0x515ec000,    65,536 字节) — 神经网络模型配置表     │
-│  └── DF_IP.BIN   (0x515fc000,    16,384 字节) — 复位引导与中断向量入口 │
+│  ├── DF_EX.BIN   (0x52100000, 5,251,648 字节) — CEVA-CV 算子库 + 1.14M │
+│  │   ├── 分块 0 (0x52100000, 4,112,384 字节) — CEVA-CV 矢量数学核心    │
+│  │   └── 分块 1 (0x52960000, 1,139,232 字节) — K-3 III 深度神经网络权重 │
+│  ├── DF_ID_S.BIN (0x524ec000,    65,536 字节) — 神经网络模型配置表     │
+│  └── DF_IP.BIN   (0x524fc000,    16,384 字节) — 复位引导与中断向量入口 │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -83,9 +96,9 @@ $$\text{DSP 总内存开销: } 0x502220 + 0x10000\text{ (DF\_ID\_S)} + 0x4000\te
 
 ### 阶段 1：固件分块与协议重构 (`dsp_splitter.py`)
 - 将 K-3 III 的 `06_DSP.bin` 按照理光底层 `DspService::LoadDsp` 解析器要求的格式打包：
-  - `DF_EX.BIN` (5,251,648 字节)：分块 0（CEVA-CV 核心，4,112,384 字节）+ 分块 1（1,139,232 字节 K-3 III 卷积神经网络权重：主干骨干网 677,824 字节 @ `0x516c0000` + 分类头 461,408 字节 @ `0x517657c0`）。
-  - `DF_ID_S.BIN` (65,536 字节)：64 KB 神经网络常量权值配置表，加载到 `0x515ec000`。
-  - `DF_IP.BIN` (16,384 字节)：16 KB 指令复位入口向量，加载到 `0x515fc000`。
+  - `DF_EX.BIN` (5,251,648 字节)：分块 0（CEVA-CV 核心，4,112,384 字节）+ 分块 1（1,139,232 字节 K-3 III 卷积神经网络权重：主干骨干网 677,824 字节 @ `0x52960000` + 分类头 461,408 字节 @ `0x517657c0`）。
+  - `DF_ID_S.BIN` (65,536 字节)：64 KB 神经网络常量权值配置表，加载到 `0x524ec000`。
+  - `DF_IP.BIN` (16,384 字节)：16 KB 指令复位入口向量，加载到 `0x524fc000`。
 - 通过 [`verify_dsp_payload.py`](src/dsp_ai/verify_dsp_payload.py) 验证，实现对原始载荷的 100% 字节级无损复原。
 
 ### 阶段 2：免串口开机全自动唤醒 (`k3_gr4_dsp_patcher.py`)

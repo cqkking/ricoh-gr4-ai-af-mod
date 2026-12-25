@@ -1,20 +1,33 @@
-# Ricoh GR IV: CEVA-CV AI DSP Co-Processor Awakening & Hybrid Deep Learning Autofocus Mod
+# Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF Research
 
-> **[Status: WIP / Experimental — Released Builds Not Yet Hardware-Verified]**  
-> Current releases (up to `v1.2.19-step2d-k3-spresize`) have **failed hardware verification** and remain strictly experimental research into awakening the dormant **CEVA-CV AI DSP** co-processor.  
-> If you are looking for a working, daily-usable subject recognition AF mod on GR IV (1.20 / 1.21), please use **[Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod)**'s built-in lightweight ARM CPU Subject Recognition (PR #59).
+> **[Active Development Migrated -> GRMod v1.21 Fork (`feat/v121-dsp-subjectaf`)]**  
+> Active development of the **GR IV v1.21 CEVA-XM4 Hardware DSP Subject Recognition AF** has moved to our GRMod-compatible fork:  
+> **[cqkking/Ricoh-GRMod — `feat/v121-dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)**
+>
+> **Why we migrated from this standalone patcher (`v1.0.0`–`v1.2.19`) to GRMod:**
+> 1. **Root-cause fix for `v1.2.17`–`v1.2.19` recognition accuracy**: Static analysis confirmed that GR IV's AHIP frame buffer does not expose planar U/V at `[slot+0x08]`/`[slot+0x0c]` (causing grayscale/corrupted chroma & point-sampling aliasing). Migrating into GRMod's `afplain` pipeline reuses its proven **LiveView NV12 2×2 box-averaged `96×64` RGB** capture (`stock_tier_lv.h` / `s1_sample_thumb`) and native AF box injection (`0x5360f510`).
+> 2. **GRMod 0.9.10 full patch coexistence (no factory reset)**: Built as a position-independent C module (`dsp_subject_net.c`) with the 5 verified v1.21 `DspService::LoadDsp` ROM fixes, allowing you to stack CEVA-XM4 AI AF alongside all other GRMod 0.9.10 patches in a single `fwdc248b.bin`.
+> 3. **Role of this repository**: Preserved as the **hardware reverse-engineering research archive, K-3 III DSP asset slicer (`DF_EX.BIN`, `DF_ID_S.BIN`, `DF_IP.BIN`, `k3_desc.bin`), and `v1.0.0`–`v1.2.19` exploration history**.
+>
+> *(Looking for the upstream lightweight ARM CPU Subject Recognition AF that needs no SD card DSP files? See [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59.)*
 
 [English](README.md) | [简体中文](README_CN.md)
 
 [![Platform: Socionext Milbeaut M10V](https://img.shields.io/badge/Platform-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![Target: Ricoh GR IV v1.20](https://img.shields.io/badge/Target%20Firmware-v1.20%20fwdc248b.bin-green.svg)](#)
-[![Version: v1.2.5](https://img.shields.io/badge/Version-v1.2.5-blue.svg)](#)
-[![Architecture: ARM Cortex-A7 + CEVA-CV DSP](https://img.shields.io/badge/Architecture-ARMv7%20%2B%20CEVA--CV%20DSP-orange.svg)](#)
-[![Status: Pure K-3 III Deep Learning Exclusive AF (Dual WordSum=0)](https://img.shields.io/badge/Status-Pure%20K--3%20III%20DL%20Exclusive%20AF%20(v1.2.5)-brightgreen.svg)](#)
+[![Active Branch: cqkking/Ricoh-GRMod](https://img.shields.io/badge/Active%20Branch-cqkking%2FRicoh--GRMod%20(feat%2Fv121--dsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)
+[![Target Firmware: GR IV v1.21 (GRMod) / v1.20 (Legacy)](https://img.shields.io/badge/Target%20Firmware-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(Legacy)-green.svg)](#)
+[![Architecture: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/Architecture-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#)
 
-Unofficial firmware modification for the **Ricoh GR IV (GR4)** digital camera that unlocks the dormant on-die **CEVA-CV vector AI DSP co-processor** (`0x41000000`) and unites camera-native **FotoNation 60 fps hardware Face/Eye tracking** with **Pentax K-3 Mark III's deep learning subject recognition neural network** directly into Ricoh's native 165-point on-sensor Phase Detection Autofocus (PDAF) system.
+### Repository Structure
 
+- `src/dsp_ai/` — K-3 III `06_DSP.bin` slicer (`dsp_splitter.py`), verified 728-byte descriptor (`k3_desc.bin`), mean/std tensors, and legacy standalone v1.0.0–v1.2.19 ARM code-cave patchers.
+- `docs/` & `docs/release-notes/` — Architecture notes, root-cause investigations, and chronological release notes (`v1.0.3`–`v1.2.18`).
+- `tests/` — Offline Unicorn / static verification tests for the legacy patchers.
+- `tools/`, `analysis/`, `archive/` — Reverse-engineering scripts, manifests, and early stage-1/2 archives.
+- **Required SD Card Root Files (for both legacy builds and `GRMod-0.9.10-ceva`)**: `DF_EX.BIN` (`5,251,648` B), `DF_ID_S.BIN` (`65,536` B), `DF_IP.BIN` (`16,384` B).
+
+Unofficial firmware research for the **Ricoh GR IV (GR4)** digital camera that unlocks the dormant on-die **CEVA-XM4 vector AI DSP co-processor** (`0x41000000`) and ports **Pentax K-3 Mark III's deep learning subject recognition neural network** onto GR IV.
 ---
 
 ## 1. Breakthrough: The Hardware Reality
