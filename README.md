@@ -1,8 +1,8 @@
 # Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF Research
 
-> **[Active Development Migrated -> GRMod v1.21 Fork (`feat/v121-dsp-subjectaf`)]**  
+> **[Active Development Migrated -> GRMod v1.21 Fork (`feat/dsp-subjectaf`)]**  
 > Active development of the **GR IV v1.21 CEVA-XM4 Hardware DSP Subject Recognition AF** has moved to our GRMod-compatible fork:  
-> **[cqkking/Ricoh-GRMod — `feat/v121-dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)**
+> **[cqkking/Ricoh-GRMod — `feat/dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)**
 >
 > **Why we migrated from this standalone patcher (`v1.0.0`–`v1.2.19`) to GRMod:**
 > 1. **Root-cause fix for `v1.2.17`–`v1.2.19` recognition accuracy**: Static analysis confirmed that GR IV's AHIP frame buffer does not expose planar U/V at `[slot+0x08]`/`[slot+0x0c]` (causing grayscale/corrupted chroma & point-sampling aliasing). Migrating into GRMod's `afplain` pipeline reuses its proven **LiveView NV12 2×2 box-averaged `96×64` RGB** capture (`stock_tier_lv.h` / `s1_sample_thumb`) and native AF box injection (`0x5360f510`).
@@ -14,7 +14,7 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 [![Platform: Socionext Milbeaut M10V](https://img.shields.io/badge/Platform-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![Active Branch: cqkking/Ricoh-GRMod](https://img.shields.io/badge/Active%20Branch-cqkking%2FRicoh--GRMod%20(feat%2Fv121--dsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)
+[![Active Branch: cqkking/Ricoh-GRMod](https://img.shields.io/badge/Active%20Branch-cqkking%2FRicoh--GRMod%20(feat%2Fdsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)
 [![Target Firmware: GR IV v1.21 (GRMod) / v1.20 (Legacy)](https://img.shields.io/badge/Target%20Firmware-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(Legacy)-green.svg)](#)
 [![Architecture: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/Architecture-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#)

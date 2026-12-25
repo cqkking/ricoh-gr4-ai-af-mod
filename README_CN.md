@@ -1,8 +1,8 @@
 # 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦研究
 
-> **[活跃开发已迁移 -> GRMod v1.21 Fork 分支（`feat/v121-dsp-subjectaf`）]**  
+> **[活跃开发已迁移 -> GRMod v1.21 Fork 分支（`feat/dsp-subjectaf`）]**  
 > **GR IV v1.21 片上 CEVA-XM4 硬件 DSP 主体识别 AF** 的后续开发已全面迁移至 GRMod 兼容架构分支：  
-> **[cqkking/Ricoh-GRMod — `feat/v121-dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)**
+> **[cqkking/Ricoh-GRMod — `feat/dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)**
 >
 > **从本仓库独立补丁器（`v1.0.0`–`v1.2.19`）迁移至 GRMod 的核心原因：**
 > 1. **根治 `v1.2.17`–`v1.2.19` 实景识别率与漂移问题**：静态反汇编已确认 GR IV 的 AHIP 帧缓冲 `[slot+0x08]`/`[slot+0x0c]` 并非平面 U/V（导致色度异常与点采样混叠）。接入 GRMod `afplain` 管线后，直接复用其经过实机验证的 **LiveView NV12 2×2 区域均值 `96×64` RGB 取帧**（`stock_tier_lv.h` / `s1_sample_thumb`）与原生对焦框注入通路（`0x5360f510`）。
@@ -14,7 +14,7 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 [![平台: Socionext Milbeaut M10V](https://img.shields.io/badge/平台-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![活跃分支: cqkking/Ricoh-GRMod](https://img.shields.io/badge/活跃分支-cqkking%2FRicoh--GRMod%20(feat%2Fv121--dsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/v121-dsp-subjectaf)
+[![活跃分支: cqkking/Ricoh-GRMod](https://img.shields.io/badge/活跃分支-cqkking%2FRicoh--GRMod%20(feat%2Fdsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)
 [![适配固件: GR IV v1.21 (GRMod) / v1.20 (历史)](https://img.shields.io/badge/目标固件-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(历史)-green.svg)](#)
 [![架构: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/芯片架构-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![开源协议: MIT](https://img.shields.io/badge/协议-MIT-blue.svg)](#)
