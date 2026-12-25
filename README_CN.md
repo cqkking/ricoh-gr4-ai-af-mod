@@ -1,5 +1,9 @@
 # 理光 GR IV：片上 CEVA-CV AI DSP 协处理器唤醒与混合深度学习自动对焦固件补丁
 
+> **[项目状态：前沿探索中 / WIP — 已发布版本实机验证均未通过]**  
+> 目前已发布的版本（截至 `v1.2.19-step2d-k3-spresize`）**实机验证均未通过**，仍处于唤醒休眠 **CEVA-CV AI DSP** 协处理器的持续调试探索阶段，请勿作为日常稳定固件刷写。  
+> 如需立即可用的 GR IV（1.20 / 1.21）主体识别对焦，推荐直接使用 **[Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod)** 内置的轻量 ARM CPU 主体识别功能（PR #59）。
+
 [English](README.md) | [简体中文](README_CN.md)
 
 [![平台: Socionext Milbeaut M10V](https://img.shields.io/badge/平台-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
