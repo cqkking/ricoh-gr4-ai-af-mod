@@ -1,5 +1,9 @@
 # Ricoh GR IV: CEVA-CV AI DSP Co-Processor Awakening & Hybrid Deep Learning Autofocus Mod
 
+> **[Status: WIP / Experimental — Released Builds Not Yet Hardware-Verified]**  
+> Current releases (up to `v1.2.19-step2d-k3-spresize`) have **failed hardware verification** and remain strictly experimental research into awakening the dormant **CEVA-CV AI DSP** co-processor.  
+> If you are looking for a working, daily-usable subject recognition AF mod on GR IV (1.20 / 1.21), please use **[Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod)**'s built-in lightweight ARM CPU Subject Recognition (PR #59).
+
 [English](README.md) | [简体中文](README_CN.md)
 
 [![Platform: Socionext Milbeaut M10V](https://img.shields.io/badge/Platform-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
