@@ -1,0 +1,227 @@
+{
+  "source_va_range": [
+    "0x53932548",
+    "0x53a48768"
+  ],
+  "total_bytes": 1139232,
+  "q_shifts_msg_offsets_0x14_0x1f": {
+    "0x14_u32": "0x00080808",
+    "0x18_u32": "0x0c0c0c0a",
+    "0x1c_u32": "0x0c0c0c0c",
+    "bytes": [
+      8,
+      8,
+      8,
+      0,
+      10,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12
+    ]
+  },
+  "blob1_backbone": {
+    "dest_va": "0x52960000",
+    "total_bytes": 677824,
+    "mean_map_bytes": 9408,
+    "weight_count_i16": 334208,
+    "layers": [
+      {
+        "len_i16": 1728,
+        "rms": 1540.74,
+        "min": -6465,
+        "max": 6750,
+        "zero_frac": 0.0,
+        "name": "L1_w_3x64_k3",
+        "start_i16": 0,
+        "end_i16": 1728,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 11.42,
+        "min": -29,
+        "max": 22,
+        "zero_frac": 0.0,
+        "name": "L1_b_64",
+        "start_i16": 1728,
+        "end_i16": 1792,
+        "kind": "bias"
+      },
+      {
+        "len_i16": 36864,
+        "rms": 633.7,
+        "min": -10005,
+        "max": 4807,
+        "zero_frac": 0.002,
+        "name": "L2_w_64x64_k3",
+        "start_i16": 1792,
+        "end_i16": 38656,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.74,
+        "min": -2,
+        "max": 2,
+        "zero_frac": 0.641,
+        "name": "L2_b_64",
+        "start_i16": 38656,
+        "end_i16": 38720,
+        "kind": "bias"
+      },
+      {
+        "len_i16": 36864,
+        "rms": 517.25,
+        "min": -8222,
+        "max": 4351,
+        "zero_frac": 0.003,
+        "name": "L3_w_64x64_k3",
+        "start_i16": 38720,
+        "end_i16": 75584,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 1.01,
+        "min": -2,
+        "max": 2,
+        "zero_frac": 0.406,
+        "name": "L3_b_64",
+        "start_i16": 75584,
+        "end_i16": 75648,
+        "kind": "bias"
+      },
+      {
+        "len_i16": 36864,
+        "rms": 537.99,
+        "min": -12076,
+        "max": 4414,
+        "zero_frac": 0.001,
+        "name": "L4_w_64x64_k3",
+        "start_i16": 75648,
+        "end_i16": 112512,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.86,
+        "min": -1,
+        "max": 2,
+        "zero_frac": 0.359,
+        "name": "L4_b_64",
+        "start_i16": 112512,
+        "end_i16": 112576,
+        "kind": "bias"
+      },
+      {
+        "len_i16": 73728,
+        "rms": 217.47,
+        "min": -1815,
+        "max": 2547,
+        "zero_frac": 0.002,
+        "name": "L5_w_64x128_k3",
+        "start_i16": 112576,
+        "end_i16": 186304,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.0,
+        "min": 0,
+        "max": 0,
+        "zero_frac": 1.0,
+        "name": "L5_b_64_pad",
+        "start_i16": 186304,
+        "end_i16": 186368,
+        "kind": "bias_or_pad"
+      },
+      {
+        "len_i16": 73728,
+        "rms": 194.95,
+        "min": -2226,
+        "max": 2907,
+        "zero_frac": 0.004,
+        "name": "L6_w_128x64_k3",
+        "start_i16": 186368,
+        "end_i16": 260096,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.0,
+        "min": 0,
+        "max": 0,
+        "zero_frac": 1.0,
+        "name": "L6_b_64_pad",
+        "start_i16": 260096,
+        "end_i16": 260160,
+        "kind": "bias_or_pad"
+      },
+      {
+        "len_i16": 73728,
+        "rms": 171.88,
+        "min": -2325,
+        "max": 2447,
+        "zero_frac": 0.004,
+        "name": "L7_w_64x128_k3",
+        "start_i16": 260160,
+        "end_i16": 333888,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.18,
+        "min": 0,
+        "max": 1,
+        "zero_frac": 0.969,
+        "name": "L7_b_64_pad",
+        "start_i16": 333888,
+        "end_i16": 333952,
+        "kind": "bias_or_pad"
+      },
+      {
+        "len_i16": 192,
+        "rms": 624.26,
+        "min": -2287,
+        "max": 1594,
+        "zero_frac": 0.0,
+        "name": "L8_w_64x3_k1",
+        "start_i16": 333952,
+        "end_i16": 334144,
+        "kind": "conv1x1_head_weight"
+      },
+      {
+        "len_i16": 64,
+        "rms": 0.18,
+        "min": -1,
+        "max": 1,
+        "zero_frac": 0.969,
+        "name": "L8_pad_64",
+        "start_i16": 334144,
+        "end_i16": 334208,
+        "kind": "bias_or_pad"
+      }
+    ]
+  },
+  "blob2_head": {
+    "dest_va": "0x52a057c0",
+    "total_bytes": 461408,
+    "std_map_bytes": 9408,
+    "weight_count_i16": 226000,
+    "notes": [
+      "Periodic 576-i16 (64*9) zero autocorrelation=0.554 in [38400:75520]",
+      "Symmetric [+X,-X] classifier bias pairs at i16=125634, 175818, 225996 (spacing ~50,180)"
+    ],
+    "summary": {
+      "len_i16": 226000,
+      "rms": 67.39,
+      "min": -15896,
+      "max": 21453,
+      "zero_frac": 0.03
+    }
+  }
+}
