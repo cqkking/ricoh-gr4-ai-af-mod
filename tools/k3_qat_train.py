@@ -152,11 +152,13 @@ def _build_dataset(args):
         def __init__(self, split_name: str, max_items: int, is_train: bool):
             self.is_train = is_train
             self.samples = []
-            print(f"[INFO] Fetching detection-datasets/coco split={split_name}[:{max_items * 2}] ...")
-            ds = load_dataset("detection-datasets/coco", split=f"{split_name}[:{max_items * 2}]", streaming=False)
-            cat_feat = ds.features["objects"].feature.get("category") if hasattr(ds.features["objects"], "feature") else None
+            print(f"[INFO] Streaming detection-datasets/coco split={split_name} (target {max_items} AF frames)...", flush=True)
+            ds = load_dataset("detection-datasets/coco", split=split_name, streaming=True)
+            cat_feat = ds.features["objects"].feature.get("category") if (ds.features and hasattr(ds.features.get("objects"), "feature")) else None
             names = cat_feat.names if (cat_feat is not None and hasattr(cat_feat, "names")) else None
+            seen = 0
             for row in ds:
+                seen += 1
                 objs = row.get("objects", {})
                 bboxes = objs.get("bbox", [])
                 cats = objs.get("category", [])
@@ -168,20 +170,25 @@ def _build_dataset(args):
                         kb.append(bb)
                         kl.append(kind)
                 if kb:
-                    self.samples.append((row["image"], kb, kl))
+                    # Downscale immediately to 56x56 RGB bytes to save RAM and speed up epochs
+                    img = row["image"].convert("RGB")
+                    ow, oh = img.size
+                    lbl = boxes_to_af_mask(kb, kl, ow, oh, size=size)
+                    arr = np.asarray(img.resize((size, size), Image.BILINEAR), dtype=np.uint8)
+                    self.samples.append((arr, lbl.astype(np.uint8)))
+                    if len(self.samples) % 250 == 0:
+                        print(f"  [{split_name}] collected {len(self.samples)}/{max_items} (scanned {seen})", flush=True)
                 if len(self.samples) >= max_items:
                     break
-            print(f"[INFO] Kept {len(self.samples)} {split_name} frames containing AF subjects.")
+            print(f"[INFO] Kept {len(self.samples)} {split_name} frames (scanned {seen}).", flush=True)
 
         def __len__(self):
             return len(self.samples)
 
         def __getitem__(self, idx):
-            img, kb, kl = self.samples[idx]
-            img = img.convert("RGB")
-            ow, oh = img.size
-            lbl = boxes_to_af_mask(kb, kl, ow, oh, size=size)
-            arr = np.asarray(img.resize((size, size), Image.BILINEAR), dtype=np.float32) / 255.0
+            arr_u8, lbl_u8 = self.samples[idx]
+            arr = arr_u8.astype(np.float32) / 255.0
+            lbl = lbl_u8.astype(np.int64)
             if self.is_train and random.random() < 0.5:
                 arr = arr[:, ::-1, :].copy()
                 lbl = lbl[:, ::-1].copy()
@@ -300,10 +307,9 @@ def train(args):
         if fg_recall >= best_recall:
             best_recall = fg_recall
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-        if epoch == 1 or epoch == args.epochs or epoch % 5 == 0:
-            print(
+        print(
                 f"Epoch {epoch:03d}/{args.epochs} | train={total_loss/max(len(train_loader),1):.4f} "
-                f"val={val_loss/max(len(val_loader),1):.4f} | fg_acc={fg_recall*100:5.1f}% | lr={scheduler.get_last_lr()[0]:.6f}"
+                f"val={val_loss/max(len(val_loader),1):.4f} | fg_acc={fg_recall*100:5.1f}% | lr={scheduler.get_last_lr()[0]:.6f}", flush=True
             )
 
     if best_state is not None:
