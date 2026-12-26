@@ -4,6 +4,7 @@
     "0x53a48768"
   ],
   "total_bytes": 1139232,
+  "tensor_layout_verified": "OIHW (C_out, C_in, 3, 3) INT16 little-endian",
   "q_shifts_msg_offsets_0x14_0x1f": {
     "0x14_u32": "0x00080808",
     "0x18_u32": "0x0c0c0c0a",
@@ -35,7 +36,7 @@
         "min": -6465,
         "max": 6750,
         "zero_frac": 0.0,
-        "name": "L1_w_3x64_k3",
+        "name": "B1_L1_w_3x64_k3",
         "start_i16": 0,
         "end_i16": 1728,
         "kind": "conv3x3_weight"
@@ -46,7 +47,7 @@
         "min": -29,
         "max": 22,
         "zero_frac": 0.0,
-        "name": "L1_b_64",
+        "name": "B1_L1_b_64",
         "start_i16": 1728,
         "end_i16": 1792,
         "kind": "bias"
@@ -57,7 +58,7 @@
         "min": -10005,
         "max": 4807,
         "zero_frac": 0.002,
-        "name": "L2_w_64x64_k3",
+        "name": "B1_L2_w_64x64_k3",
         "start_i16": 1792,
         "end_i16": 38656,
         "kind": "conv3x3_weight"
@@ -68,7 +69,7 @@
         "min": -2,
         "max": 2,
         "zero_frac": 0.641,
-        "name": "L2_b_64",
+        "name": "B1_L2_b_64",
         "start_i16": 38656,
         "end_i16": 38720,
         "kind": "bias"
@@ -79,7 +80,7 @@
         "min": -8222,
         "max": 4351,
         "zero_frac": 0.003,
-        "name": "L3_w_64x64_k3",
+        "name": "B1_L3_w_64x64_k3",
         "start_i16": 38720,
         "end_i16": 75584,
         "kind": "conv3x3_weight"
@@ -90,7 +91,7 @@
         "min": -2,
         "max": 2,
         "zero_frac": 0.406,
-        "name": "L3_b_64",
+        "name": "B1_L3_b_64",
         "start_i16": 75584,
         "end_i16": 75648,
         "kind": "bias"
@@ -101,7 +102,7 @@
         "min": -12076,
         "max": 4414,
         "zero_frac": 0.001,
-        "name": "L4_w_64x64_k3",
+        "name": "B1_L4_w_64x64_k3",
         "start_i16": 75648,
         "end_i16": 112512,
         "kind": "conv3x3_weight"
@@ -112,7 +113,7 @@
         "min": -1,
         "max": 2,
         "zero_frac": 0.359,
-        "name": "L4_b_64",
+        "name": "B1_L4_b_64",
         "start_i16": 112512,
         "end_i16": 112576,
         "kind": "bias"
@@ -123,7 +124,7 @@
         "min": -1815,
         "max": 2547,
         "zero_frac": 0.002,
-        "name": "L5_w_64x128_k3",
+        "name": "B1_L5_w_64x128_k3",
         "start_i16": 112576,
         "end_i16": 186304,
         "kind": "conv3x3_weight"
@@ -134,7 +135,7 @@
         "min": 0,
         "max": 0,
         "zero_frac": 1.0,
-        "name": "L5_b_64_pad",
+        "name": "B1_L5_b_64_pad",
         "start_i16": 186304,
         "end_i16": 186368,
         "kind": "bias_or_pad"
@@ -145,7 +146,7 @@
         "min": -2226,
         "max": 2907,
         "zero_frac": 0.004,
-        "name": "L6_w_128x64_k3",
+        "name": "B1_L6_w_128x64_k3",
         "start_i16": 186368,
         "end_i16": 260096,
         "kind": "conv3x3_weight"
@@ -156,7 +157,7 @@
         "min": 0,
         "max": 0,
         "zero_frac": 1.0,
-        "name": "L6_b_64_pad",
+        "name": "B1_L6_b_64_pad",
         "start_i16": 260096,
         "end_i16": 260160,
         "kind": "bias_or_pad"
@@ -167,7 +168,7 @@
         "min": -2325,
         "max": 2447,
         "zero_frac": 0.004,
-        "name": "L7_w_64x128_k3",
+        "name": "B1_L7_w_64x128_k3",
         "start_i16": 260160,
         "end_i16": 333888,
         "kind": "conv3x3_weight"
@@ -178,7 +179,7 @@
         "min": 0,
         "max": 1,
         "zero_frac": 0.969,
-        "name": "L7_b_64_pad",
+        "name": "B1_L7_b_64_pad",
         "start_i16": 333888,
         "end_i16": 333952,
         "kind": "bias_or_pad"
@@ -189,7 +190,7 @@
         "min": -2287,
         "max": 1594,
         "zero_frac": 0.0,
-        "name": "L8_w_64x3_k1",
+        "name": "B1_L8_w_64x3_k1",
         "start_i16": 333952,
         "end_i16": 334144,
         "kind": "conv1x1_head_weight"
@@ -200,7 +201,7 @@
         "min": -1,
         "max": 1,
         "zero_frac": 0.969,
-        "name": "L8_pad_64",
+        "name": "B1_L8_pad_64",
         "start_i16": 334144,
         "end_i16": 334208,
         "kind": "bias_or_pad"
@@ -212,16 +213,138 @@
     "total_bytes": 461408,
     "std_map_bytes": 9408,
     "weight_count_i16": 226000,
-    "notes": [
-      "Periodic 576-i16 (64*9) zero autocorrelation=0.554 in [38400:75520]",
-      "Symmetric [+X,-X] classifier bias pairs at i16=125634, 175818, 225996 (spacing ~50,180)"
-    ],
-    "summary": {
-      "len_i16": 226000,
-      "rms": 67.39,
-      "min": -15896,
-      "max": 21453,
-      "zero_frac": 0.03
-    }
+    "oihw_dead_channel_proof": {
+      "B2_L3_shape": [
+        64,
+        64,
+        3,
+        3
+      ],
+      "ch23_zeros_of_576": 575,
+      "ch29_zeros_of_576": 576
+    },
+    "layers": [
+      {
+        "len_i16": 1728,
+        "rms": 105.08,
+        "min": -603,
+        "max": 684,
+        "zero_frac": 0.005,
+        "name": "B2_L1_w_3x64_k3",
+        "start_i16": 0,
+        "end_i16": 1728,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 36864,
+        "rms": 38.0,
+        "min": -272,
+        "max": 276,
+        "zero_frac": 0.02,
+        "name": "B2_L2_w_64x64_k3",
+        "start_i16": 1728,
+        "end_i16": 38592,
+        "kind": "conv3x3_weight"
+      },
+      {
+        "len_i16": 36864,
+        "rms": 13.07,
+        "min": -68,
+        "max": 91,
+        "zero_frac": 0.076,
+        "name": "B2_L3_w_64x64_k3_oihw",
+        "start_i16": 38592,
+        "end_i16": 75456,
+        "kind": "conv3x3_weight_oihw"
+      },
+      {
+        "len_i16": 50176,
+        "rms": 37.76,
+        "min": -432,
+        "max": 432,
+        "zero_frac": 0.022,
+        "name": "B2_H1_weights_50176",
+        "start_i16": 75456,
+        "end_i16": 125632,
+        "kind": "head_weights_block"
+      },
+      {
+        "len_i16": 2,
+        "rms": 30.6,
+        "min": -33,
+        "max": -28,
+        "zero_frac": 0.0,
+        "name": "B2_H1_meta_2",
+        "start_i16": 125632,
+        "end_i16": 125634,
+        "kind": "head_pad_or_meta"
+      },
+      {
+        "len_i16": 2,
+        "rms": 1502.0,
+        "min": -1502,
+        "max": 1502,
+        "zero_frac": 0.0,
+        "name": "B2_H1_bias_sym_2",
+        "start_i16": 125634,
+        "end_i16": 125636,
+        "kind": "symmetric_binary_bias"
+      },
+      {
+        "len_i16": 50182,
+        "rms": 37.44,
+        "min": -311,
+        "max": 311,
+        "zero_frac": 0.021,
+        "name": "B2_H2_weights_50182",
+        "start_i16": 125636,
+        "end_i16": 175818,
+        "kind": "head_weights_block"
+      },
+      {
+        "len_i16": 2,
+        "rms": 1486.0,
+        "min": -1486,
+        "max": 1486,
+        "zero_frac": 0.0,
+        "name": "B2_H2_bias_sym_2",
+        "start_i16": 175818,
+        "end_i16": 175820,
+        "kind": "symmetric_binary_bias"
+      },
+      {
+        "len_i16": 50176,
+        "rms": 40.06,
+        "min": -184,
+        "max": 189,
+        "zero_frac": 0.022,
+        "name": "B2_H3_weights_50176",
+        "start_i16": 175820,
+        "end_i16": 225996,
+        "kind": "head_weights_block"
+      },
+      {
+        "len_i16": 2,
+        "rms": 1318.0,
+        "min": -1318,
+        "max": 1318,
+        "zero_frac": 0.0,
+        "name": "B2_H3_bias_sym_2",
+        "start_i16": 225996,
+        "end_i16": 225998,
+        "kind": "symmetric_binary_bias"
+      },
+      {
+        "len_i16": 2,
+        "rms": 18880.07,
+        "min": -15896,
+        "max": 21453,
+        "zero_frac": 0.0,
+        "name": "B2_OUT_bias_2",
+        "start_i16": 225998,
+        "end_i16": 226000,
+        "kind": "global_output_bias"
+      }
+    ]
   }
 }
