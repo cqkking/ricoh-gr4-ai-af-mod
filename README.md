@@ -1,20 +1,18 @@
 # Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF Research
 
-> **[Active Development Migrated -> GRMod v1.21 Fork (`feat/dsp-subjectaf`)]**  
-> Active development of the **GR IV v1.21 CEVA-XM4 Hardware DSP Subject Recognition AF** has moved to our GRMod-compatible fork:  
-> **[cqkking/Ricoh-GRMod — `feat/dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)**
+> **[Project Archived — Development Terminated (2026-12-26) / Pivoting to New Directions]**  
+> Development of the **GR IV CEVA-XM4 Hardware DSP Subject AF** port based on **Pentax K-3 Mark III's `56×56` weights** (both this repository and the GRMod v1.21 fork [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)) has been **formally terminated** after full hardware validation, and we are pivoting to new directions.
 >
-> **Why we migrated from this standalone patcher (`v1.0.0`–`v1.2.19`) to GRMod:**
-> 1. **Root-cause fix for `v1.2.17`–`v1.2.19` recognition accuracy**: Static analysis confirmed that GR IV's AHIP frame buffer does not expose planar U/V at `[slot+0x08]`/`[slot+0x0c]` (causing grayscale/corrupted chroma & point-sampling aliasing). Migrating into GRMod's `afplain` pipeline reuses its proven **LiveView NV12 2×2 box-averaged `96×64` RGB** capture (`stock_tier_lv.h` / `s1_sample_thumb`) and native AF box injection (`0x5360f510`).
-> 2. **GRMod 0.9.10 full patch coexistence (no factory reset)**: Built as a position-independent C module (`dsp_subject_net.c`) with the 5 verified v1.21 `DspService::LoadDsp` ROM fixes, allowing you to stack CEVA-XM4 AI AF alongside all other GRMod 0.9.10 patches in a single `fwdc248b.bin`.
-> 3. **Role of this repository**: Preserved as the **hardware reverse-engineering research archive, K-3 III DSP asset slicer (`DF_EX.BIN`, `DF_ID_S.BIN`, `DF_IP.BIN`, `k3_desc.bin`), and `v1.0.0`–`v1.2.19` exploration history**.
+> **Final Hardware Validation Conclusions (Batch v1–v8):**
+> 1. **Hardware & LiveView OSD Pipeline 100% Proven**: On GR IV v1.21, the dormant CEVA-XM4 DSP lifecycle, zero-collision DDR layout, SMP cross-core timing (~91 ms/inference), vertical gravity orientation (`0xd8`), and native LiveView OSD white-box injection (`0x53897054`) all ran reliably—completing **~940 continuous live DSP inferences with 0 crashes** in Batch v8.
+> 2. **Why Development Is Terminated (Model Architecture Ceiling)**: Real-world shooting proved the bottleneck is no longer firmware code, but the Pentax K-3 III `56×56` model itself. Designed for a DSLR 307k RGBIr metering sensor, it acts as a low-resolution generic foreground saliency detector with no dedicated face, eye, or pet semantic heads. In complex scenes (such as floral backgrounds), high-contrast background textures overpower human faces; profile subjects drift onto backs/torsos; and cats remain unreliable. Further post-processing tuning yields zero meaningful UX gain.
+> 3. **Full Archive & Role of This Repository**: Preserved as a complete hardware reverse-engineering record, K-3 III DSP asset slicer (`DF_EX.BIN`, `DF_ID_S.BIN`, `DF_IP.BIN`, `k3_desc.bin`), and end-to-end validation archive. See the full Batch v6–v8 hardware report in **[`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)**.
 >
 > *(Looking for the upstream lightweight ARM CPU Subject Recognition AF that needs no SD card DSP files? See [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59.)*
 
 [English](README.md) | [简体中文](README_CN.md)
 
 [![Platform: Socionext Milbeaut M10V](https://img.shields.io/badge/Platform-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![Active Branch: cqkking/Ricoh-GRMod](https://img.shields.io/badge/Active%20Branch-cqkking%2FRicoh--GRMod%20(feat%2Fdsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)
 [![Target Firmware: GR IV v1.21 (GRMod) / v1.20 (Legacy)](https://img.shields.io/badge/Target%20Firmware-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(Legacy)-green.svg)](#)
 [![Architecture: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/Architecture-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#)
@@ -205,13 +203,10 @@ SD Card Root (C:\)
 │       ├── k3_gr4_dsp_patcher.py
 │       └── verify_dsp_patch.py
 ├── docs/
+│   ├── GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md  # Final Batch v6-v8 hardware report & termination verdict
 │   ├── FEAT_DSP_STAGE3_AI_TRACK.md  # Detailed AI-AF technical whitepaper
 │   ├── FEAT_K3_AF_PORT.md           # Pentax K-3 III to GR4 AF porting audit
-│   ├── RELEASE_NOTES_v1.2.0.md      # v1.2.0 release notes
-│   ├── RELEASE_NOTES_v1.2.1.md      # v1.2.1 release notes
-│   ├── RELEASE_NOTES_v1.2.3.md      # v1.2.3 release notes
-│   ├── RELEASE_NOTES_v1.2.4.md      # v1.2.4 release notes
-│   └── RELEASE_NOTES_v1.2.5.md      # v1.2.5 release notes
+│   └── release-notes/               # Chronological release notes (v1.0.3-v1.2.18)
 ├── src/
 │   └── dsp_ai/
 │       ├── build_firmware.py        # Master firmware packager & container rebuilder

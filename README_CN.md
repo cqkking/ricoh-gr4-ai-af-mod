@@ -1,20 +1,18 @@
 # 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦研究
 
-> **[活跃开发已迁移 -> GRMod v1.21 Fork 分支（`feat/dsp-subjectaf`）]**  
-> **GR IV v1.21 片上 CEVA-XM4 硬件 DSP 主体识别 AF** 的后续开发已全面迁移至 GRMod 兼容架构分支：  
-> **[cqkking/Ricoh-GRMod — `feat/dsp-subjectaf`](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)**
+> **[项目已归档 — 开发终止（2026-12-26） / 更换新方向]**  
+> 基于 **Pentax K-3 Mark III `56×56` 权重** 的 **GR IV CEVA-XM4 硬件 DSP 主体识别 AF** 路线（含本仓库与 GRMod v1.21 分支 [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)）已完成全部真机验证，现**正式声明开发终止并归档，后续将更换新方向再进行**。
 >
-> **从本仓库独立补丁器（`v1.0.0`–`v1.2.19`）迁移至 GRMod 的核心原因：**
-> 1. **根治 `v1.2.17`–`v1.2.19` 实景识别率与漂移问题**：静态反汇编已确认 GR IV 的 AHIP 帧缓冲 `[slot+0x08]`/`[slot+0x0c]` 并非平面 U/V（导致色度异常与点采样混叠）。接入 GRMod `afplain` 管线后，直接复用其经过实机验证的 **LiveView NV12 2×2 区域均值 `96×64` RGB 取帧**（`stock_tier_lv.h` / `s1_sample_thumb`）与原生对焦框注入通路（`0x5360f510`）。
-> 2. **与 GRMod 0.9.10 全套补丁共存（免恢复出厂设置）**：以位置无关 C 模块（`dsp_subject_net.c`）+ 5 处已核实的 v1.21 `DspService::LoadDsp` ROM 修复字尾部追加，可与 GRMod 其余所有补丁一键共同打包，无需回退原厂固件。
-> 3. **本仓库定位**：保留为 **Milbeaut M10V / CEVA-XM4 底层逆向研究归档、K-3 III DSP 资源切分工具（`DF_EX.BIN` / `DF_ID_S.BIN` / `DF_IP.BIN` / `k3_desc.bin`）以及 `v1.0.0`–`v1.2.19` 历史探索记录**。
+> **最终真机实测结论（Batch v1–v8）：**
+> 1. **底层硬件与实时取景 OSD 链路 100% 跑通**：在 GR IV v1.21 上，片上闲置 CEVA-XM4 DSP 点火加载、零冲突 DDR 内存布局、SMP 跨核定时（~91 ms/次）、竖拍重力方向旋转（`0xd8`）以及原生 LiveView OSD 白框注入（`0x53897054`）均已闭环验证——Batch v8 后台连续完成 **~940 次实时 DSP 推理且零崩溃**。
+> 2. **终止原因（模型架构物理上限）**：实拍结果明确证实，瓶颈已不在固件代码，而在 K-3 III 原厂 `56×56` 模型本身。该网络原为单反 30.7 万像素 RGBIr 测光传感器设计，本质上是低分辨率通用前景显著性检测，**没有独立的人脸、人眼或猫眼语义分类头**；在花丛等复杂纹理场景下高对比度背景会直接吸走识别框，侧身易漂移到后背/躯干，猫脸无法稳定检出，继续调参已无实用收益。
+> 3. **本仓库定位与完整实测归档**：保留为 Milbeaut M10V / CEVA-XM4 底层逆向研究、K-3 III DSP 资源切分工具（`DF_EX.BIN` / `DF_ID_S.BIN` / `DF_IP.BIN` / `k3_desc.bin`）与完整真机验证归档。详细实拍数据与定论见 **[`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)**。
 >
-> *（如需无需 SD 卡 DSP 文件的轻量 ARM CPU 主体识别，可直接使用上游 [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59。）*
+> *（如需无需 SD 卡 DSP 文件的轻量 ARM CPU 主体识别，可参考上游 [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59。）*
 
 [English](README.md) | [简体中文](README_CN.md)
 
 [![平台: Socionext Milbeaut M10V](https://img.shields.io/badge/平台-Socionext%20Milbeaut%20M10V-007acc.svg)](#)
-[![活跃分支: cqkking/Ricoh-GRMod](https://img.shields.io/badge/活跃分支-cqkking%2FRicoh--GRMod%20(feat%2Fdsp--subjectaf)-blue.svg)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)
 [![适配固件: GR IV v1.21 (GRMod) / v1.20 (历史)](https://img.shields.io/badge/目标固件-GR%20IV%20v1.21%20(GRMod)%20%7C%20v1.20%20(历史)-green.svg)](#)
 [![架构: ARM Cortex-A7 + CEVA-XM4 DSP](https://img.shields.io/badge/芯片架构-ARMv7%20%2B%20CEVA--XM4%20DSP-orange.svg)](#)
 [![开源协议: MIT](https://img.shields.io/badge/协议-MIT-blue.svg)](#)
@@ -200,13 +198,10 @@ SD 卡根目录 (C:\)
 │       ├── k3_gr4_dsp_patcher.py
 │       └── verify_dsp_patch.py
 ├── docs/
+│   ├── GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md  # Batch v6-v8 最终真机实测与终止归档
 │   ├── FEAT_DSP_STAGE3_AI_TRACK.md  # 混合 AI-AF 完整白皮书
 │   ├── FEAT_K3_AF_PORT.md           # 宾得 K-3 III 自动对焦移植报告
-│   ├── RELEASE_NOTES_v1.2.0.md      # v1.2.0 版本发布说明
-│   ├── RELEASE_NOTES_v1.2.1.md      # v1.2.1 版本发布说明
-│   ├── RELEASE_NOTES_v1.2.3.md      # v1.2.3 版本发布说明
-│   ├── RELEASE_NOTES_v1.2.4.md      # v1.2.4 版本发布说明
-│   └── RELEASE_NOTES_v1.2.5.md      # v1.2.5 版本发布说明
+│   └── release-notes/               # 全版本历史发布说明 (v1.0.3-v1.2.18)
 ├── src/
 │   └── dsp_ai/
 │       ├── build_firmware.py        # 固件主构建与容器封装入口
