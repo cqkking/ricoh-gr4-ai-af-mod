@@ -9,11 +9,19 @@ tools/k3_weight_codec.py:
   Ch1: Human face/eyes + Cat/Dog face (priority lock target)
   Ch2: Human head / upper body + Pet head (fallback target)
 
+Supported --data-mode values:
+  - synthetic : Instant 56x56 sanity check (no download)
+  - folder    : Local directory with images/ and masks/ (56x56 or resizable PNG masks values 0/1/2)
+  - coco_hf   : Streaming/subset download of detection-datasets/coco via Hugging Face datasets
+                (maps person/cat/dog/bird/car boxes cleanly into Ch0/Ch1/Ch2 56x56 masks)
+
 Usage (Colab / GPU):
-  python3 tools/k3_qat_train.py --epochs 30 --batch-size 64 --out-npz output/k3_semantic_qat.npz
+  python3 tools/k3_qat_train.py --data-mode coco_hf --max-train 3000 --epochs 30 --batch-size 64 --out-npz output/k3_semantic_qat.npz
 """
 import argparse
-import math
+import hashlib
+import json
+import random
 import sys
 from pathlib import Path
 
@@ -21,64 +29,172 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k3_weight_codec as codec
-from k3_qat_scaffold import DEFAULT_Q_SHIFTS, build_pytorch_model, quantize_int16
+from k3_qat_scaffold import DEFAULT_Q_SHIFTS, build_pytorch_model, make_disk_psf_kernel, quantize_int16
+
+COCO_ID_TO_AF = {
+    # 0=person (head/upper region -> Ch1, torso -> Ch2)
+    "person": "person",
+    # 1=pet (head/upper region -> Ch1, body -> Ch2)
+    "cat": "pet",
+    "dog": "pet",
+    "bird": "pet",
+    "horse": "pet",
+    "sheep": "pet",
+    "cow": "pet",
+    # 2=salient fallback object -> Ch2
+    "car": "object",
+    "bicycle": "object",
+    "motorcycle": "object",
+    "backpack": "object",
+}
 
 
-def train(args):
+def apply_disk_psf(img_hwc: np.ndarray, radius: int) -> np.ndarray:
+    """Apply circular Disk-PSF optical defocus blur (float32 HWC in [0, 1])."""
+    if radius <= 0:
+        return img_hwc
+    k = make_disk_psf_kernel(radius)
+    kh, kw = k.shape
+    py, px = kh // 2, kw // 2
+    padded = np.pad(img_hwc, ((py, py), (px, px), (0, 0)), mode="reflect")
+    out = np.zeros_like(img_hwc, dtype=np.float32)
+    for dy in range(kh):
+        for dx in range(kw):
+            w = float(k[dy, dx])
+            if w > 0.0:
+                out += w * padded[dy : dy + img_hwc.shape[0], dx : dx + img_hwc.shape[1], :]
+    return np.clip(out, 0.0, 1.0)
+
+
+def boxes_to_af_mask(boxes_xywh, labels, orig_w: int, orig_h: int, size: int = 56) -> np.ndarray:
+    """Rasterize bounding boxes into a 56x56 3-class AF semantic mask (0=bg, 1=priority head/face, 2=body/obj)."""
+    mask = np.zeros((size, size), dtype=np.int64)
+    sx = size / max(float(orig_w), 1.0)
+    sy = size / max(float(orig_h), 1.0)
+    # Paint Ch2 first, then overwrite priority Ch1 head/face regions
+    priority = []
+    for (bx, by, bw, bh), kind in zip(boxes_xywh, labels):
+        x1 = max(0, min(size - 1, int(round(bx * sx))))
+        y1 = max(0, min(size - 1, int(round(by * sy))))
+        x2 = max(x1 + 1, min(size, int(round((bx + bw) * sx))))
+        y2 = max(y1 + 1, min(size, int(round((by + bh) * sy))))
+        mask[y1:y2, x1:x2] = 2
+        if kind in ("person", "pet"):
+            # Upper ~38% of person/pet box as priority head/face lock target
+            hy2 = max(y1 + 1, min(y2, y1 + max(1, int(round((y2 - y1) * 0.38)))))
+            priority.append((x1, y1, x2, hy2))
+    for x1, y1, x2, y2 in priority:
+        mask[y1:y2, x1:x2] = 1
+    return mask
+
+
+def _build_dataset(args):
     import torch
-    import torch.nn.functional as F
-    from torch.utils.data import DataLoader, TensorDataset
+    from torch.utils.data import Dataset, TensorDataset
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}")
-
-    model, FakeQInt16 = build_pytorch_model()
-    model = model.to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
-
-    # Synthetic sanity dataset if no real dataset directory is supplied yet
-    if args.data_dir is None:
-        print("[INFO] No --data-dir provided; running quick synthetic QAT pipeline check...")
-        rng = np.random.default_rng(42)
-        n = 128
-        x_np = rng.uniform(0, 1, (n, 3, 56, 56)).astype(np.float32)
-        y_np = np.zeros((n, 56, 56), dtype=np.int64)
+    size = 56
+    if args.data_mode == "synthetic":
+        print("[INFO] Using synthetic 56x56 dataset for quick QAT pipeline verification...")
+        rng = np.random.default_rng(args.seed)
+        n = max(64, args.max_train)
+        x_np = rng.uniform(0, 1, (n, 3, size, size)).astype(np.float32)
+        y_np = np.zeros((n, size, size), dtype=np.int64)
         for i in range(n):
             cy, cx = rng.integers(14, 42, size=2)
-            y_np[i, cy - 4 : cy + 4, cx - 4 : cx + 4] = 1  # Ch1 face/pet-face spot
-            x_np[i, :, cy - 4 : cy + 4, cx - 4 : cx + 4] += 0.35
-        x_np = np.clip(x_np, 0.0, 1.0)
+            y_np[i, cy - 6 : cy + 6, cx - 6 : cx + 6] = 2
+            y_np[i, cy - 4 : cy + 2, cx - 4 : cx + 4] = 1
+            x_np[i, :, cy - 6 : cy + 6, cx - 6 : cx + 6] = np.clip(
+                x_np[i, :, cy - 6 : cy + 6, cx - 6 : cx + 6] + 0.35, 0.0, 1.0
+            )
         ds = TensorDataset(torch.from_numpy(x_np), torch.from_numpy(y_np))
-    else:
-        raise NotImplementedError(
-            "Plug in Oxford-IIIT Pet / WIDER FACE / hard-negative DataLoader here "
-            "(each sample: RGB 56x56 tensor + 3-class int64 mask + Disk-PSF defocus aug)."
-        )
+        val_n = max(16, n // 5)
+        return torch.utils.data.Subset(ds, range(n - val_n)), torch.utils.data.Subset(ds, range(n - val_n, n))
 
-    loader = DataLoader(ds, batch_size=args.batch_size, shuffle=True)
-    # Class weights: penalize false positives on Ch0 background & boost Ch1/Ch2 recall
-    class_weights = torch.tensor([1.0, 6.0, 3.0], device=device)
+    from PIL import Image
 
-    for epoch in range(1, args.epochs + 1):
-        model.train()
-        total_loss = 0.0
-        for xb, yb in loader:
-            xb, yb = xb.to(device), yb.to(device)
-            # Mild random brightness/contrast jitter for low-light robustness
-            xb = torch.clamp(xb * (0.8 + 0.4 * torch.rand(xb.size(0), 1, 1, 1, device=device)), 0.0, 1.0)
-            optimizer.zero_grad()
-            logits = model(xb)
-            loss = F.cross_entropy(logits, yb, weight=class_weights)
-            loss.backward()
-            optimizer.step()
-            total_loss += float(loss.item())
-        scheduler.step()
-        if epoch == 1 or epoch == args.epochs or epoch % 5 == 0:
-            print(f"Epoch {epoch:03d}/{args.epochs} | loss={total_loss/len(loader):.4f} | lr={scheduler.get_last_lr()[0]:.6f}")
+    class FolderAFDataset(Dataset):
+        def __init__(self, root: Path, is_train: bool):
+            self.img_dir = root / "images"
+            self.msk_dir = root / "masks"
+            exts = {".jpg", ".jpeg", ".png", ".webp"}
+            self.files = sorted(p for p in self.img_dir.iterdir() if p.suffix.lower() in exts)
+            self.is_train = is_train
 
-    # Export Blob 1 trained INT16 weights into a full k3_weight_codec .npz package
-    manifest = codec.load_manifest()
+        def __len__(self):
+            return len(self.files)
+
+        def __getitem__(self, idx):
+            p = self.files[idx]
+            img = Image.open(p).convert("RGB").resize((size, size), Image.BILINEAR)
+            mpath = self.msk_dir / f"{p.stem}.png"
+            msk = Image.open(mpath).resize((size, size), Image.NEAREST)
+            arr = np.asarray(img, dtype=np.float32) / 255.0
+            lbl = np.clip(np.asarray(msk, dtype=np.int64), 0, 2)
+            if self.is_train and random.random() < 0.5:
+                arr = arr[:, ::-1, :].copy()
+                lbl = lbl[:, ::-1].copy()
+            if self.is_train and random.random() < args.disk_psf_prob:
+                arr = apply_disk_psf(arr, random.randint(1, args.disk_psf_max_r))
+            return torch.from_numpy(arr.transpose(2, 0, 1).copy()), torch.from_numpy(lbl)
+
+    if args.data_mode == "folder":
+        if args.data_dir is None:
+            raise ValueError("--data-dir is required when --data-mode=folder")
+        full = FolderAFDataset(args.data_dir, is_train=True)
+        n = len(full)
+        val_n = max(1, int(n * 0.15))
+        return torch.utils.data.Subset(full, range(n - val_n)), torch.utils.data.Subset(full, range(n - val_n, n))
+
+    # coco_hf mode
+    from datasets import load_dataset
+
+    class HFCocoAFDataset(Dataset):
+        def __init__(self, split_name: str, max_items: int, is_train: bool):
+            self.is_train = is_train
+            self.samples = []
+            print(f"[INFO] Fetching detection-datasets/coco split={split_name}[:{max_items * 2}] ...")
+            ds = load_dataset("detection-datasets/coco", split=f"{split_name}[:{max_items * 2}]", streaming=False)
+            cat_feat = ds.features["objects"].feature.get("category") if hasattr(ds.features["objects"], "feature") else None
+            names = cat_feat.names if (cat_feat is not None and hasattr(cat_feat, "names")) else None
+            for row in ds:
+                objs = row.get("objects", {})
+                bboxes = objs.get("bbox", [])
+                cats = objs.get("category", [])
+                kb, kl = [], []
+                for bb, c in zip(bboxes, cats):
+                    cname = names[c].lower() if (names and isinstance(c, int) and 0 <= c < len(names)) else str(c).lower()
+                    kind = COCO_ID_TO_AF.get(cname)
+                    if kind is not None:
+                        kb.append(bb)
+                        kl.append(kind)
+                if kb:
+                    self.samples.append((row["image"], kb, kl))
+                if len(self.samples) >= max_items:
+                    break
+            print(f"[INFO] Kept {len(self.samples)} {split_name} frames containing AF subjects.")
+
+        def __len__(self):
+            return len(self.samples)
+
+        def __getitem__(self, idx):
+            img, kb, kl = self.samples[idx]
+            img = img.convert("RGB")
+            ow, oh = img.size
+            lbl = boxes_to_af_mask(kb, kl, ow, oh, size=size)
+            arr = np.asarray(img.resize((size, size), Image.BILINEAR), dtype=np.float32) / 255.0
+            if self.is_train and random.random() < 0.5:
+                arr = arr[:, ::-1, :].copy()
+                lbl = lbl[:, ::-1].copy()
+            if self.is_train and random.random() < args.disk_psf_prob:
+                arr = apply_disk_psf(arr, random.randint(1, args.disk_psf_max_r))
+            return torch.from_numpy(arr.transpose(2, 0, 1).copy()), torch.from_numpy(lbl)
+
+    train_ds = HFCocoAFDataset("train", args.max_train, is_train=True)
+    val_ds = HFCocoAFDataset("val", args.max_val, is_train=False)
+    return train_ds, val_ds
+
+
+def export_packed_npz(model, out_npz: Path, manifest: dict) -> tuple[bytes, str]:
     tensors = {
         "mean_map": np.full(codec.MAP_BYTES, 128, dtype=np.uint8),
         "std_map": np.full(codec.MAP_BYTES, 64, dtype=np.uint8),
@@ -112,24 +228,117 @@ def train(args):
     copy_conv("B1_L8_w_64x3_k1", model.head.weight, shift=12)
     tensors["B1_L8_pad_64"] = np.zeros(64, dtype=np.int16)
 
-    # Zero-init Blob 2 slots cleanly until Blob 2 head topology is also trained
     for layer in manifest["blob2_head"]["layers"]:
         tensors[layer["name"]] = np.zeros(layer["len_i16"], dtype=np.int16)
 
-    args.out_npz.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out_npz, **tensors)
-    blob = codec.pack_npz_to_blob(args.out_npz)
-    assert len(blob) == codec.TOTAL_BYTES
-    print(f"Exported {args.out_npz} -> verified packed blob {len(blob)} B (sha256={codec.sha256_hex(blob)[:16]}...)")
+    out_npz.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(out_npz, **tensors)
+    blob = codec.pack_npz_to_blob(out_npz)
+    assert len(blob) == codec.TOTAL_BYTES, f"Bad blob size: {len(blob)} != {codec.TOTAL_BYTES}"
+    sha = codec.sha256_hex(blob)
+    return blob, sha
+
+
+def train(args):
+    import torch
+    import torch.nn.functional as F
+    from torch.utils.data import DataLoader
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Using device: {device} | data_mode={args.data_mode} | q_shifts={DEFAULT_Q_SHIFTS}")
+
+    train_ds, val_ds = _build_dataset(args)
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.num_workers)
+    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers)
+
+    model, _ = build_pytorch_model()
+    model = model.to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    class_weights = torch.tensor([1.0, 6.0, 3.0], device=device)
+
+    best_recall = -1.0
+    best_state = None
+
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        total_loss = 0.0
+        for xb, yb in train_loader:
+            xb, yb = xb.to(device), yb.to(device)
+            # Mild brightness/exposure jitter for low-light robustness
+            gain = 0.8 + 0.4 * torch.rand(xb.size(0), 1, 1, 1, device=device)
+            xb = torch.clamp(xb * gain, 0.0, 1.0)
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(xb)
+            loss = F.cross_entropy(logits, yb, weight=class_weights)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+            optimizer.step()
+            total_loss += float(loss.item())
+        scheduler.step()
+
+        model.eval()
+        val_loss = 0.0
+        fg_correct = 0
+        fg_total = 0
+        with torch.no_grad():
+            for xb, yb in val_loader:
+                xb, yb = xb.to(device), yb.to(device)
+                logits = model(xb)
+                val_loss += float(F.cross_entropy(logits, yb, weight=class_weights).item())
+                pred = logits.argmax(dim=1)
+                mask = yb > 0
+                fg_correct += int((pred[mask] == yb[mask]).sum().item())
+                fg_total += int(mask.sum().item())
+        fg_recall = fg_correct / max(fg_total, 1)
+        if fg_recall >= best_recall:
+            best_recall = fg_recall
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        if epoch == 1 or epoch == args.epochs or epoch % 5 == 0:
+            print(
+                f"Epoch {epoch:03d}/{args.epochs} | train={total_loss/max(len(train_loader),1):.4f} "
+                f"val={val_loss/max(len(val_loader),1):.4f} | fg_acc={fg_recall*100:5.1f}% | lr={scheduler.get_last_lr()[0]:.6f}"
+            )
+
+    if best_state is not None:
+        model.load_state_dict(best_state)
+    manifest = codec.load_manifest()
+    blob, sha = export_packed_npz(model, args.out_npz, manifest)
+    meta = {
+        "data_mode": args.data_mode,
+        "epochs": args.epochs,
+        "best_fg_acc": round(best_recall, 4),
+        "blob_bytes": len(blob),
+        "blob_sha256": sha,
+        "npz_sha256": hashlib.sha256(args.out_npz.read_bytes()).hexdigest(),
+        "q_shifts": DEFAULT_Q_SHIFTS,
+    }
+    meta_path = args.out_npz.with_suffix(".json")
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"Exported {args.out_npz} -> verified packed blob {len(blob):,} B (sha256={sha[:16]}...)")
+    print(f"Manifest saved: {meta_path}")
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--data-mode", choices=["synthetic", "folder", "coco_hf"], default="synthetic")
     ap.add_argument("--data-dir", type=Path, default=None)
-    ap.add_argument("--epochs", type=int, default=5)
-    ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--out-npz", type=Path, default=Path("/tmp/k3_semantic_qat.npz"))
+    ap.add_argument("--max-train", type=int, default=2500)
+    ap.add_argument("--max-val", type=int, default=400)
+    ap.add_argument("--epochs", type=int, default=25)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--lr", type=float, default=1.5e-3)
+    ap.add_argument("--num-workers", type=int, default=0)
+    ap.add_argument("--disk-psf-prob", type=float, default=0.35)
+    ap.add_argument("--disk-psf-max-r", type=int, default=3)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--out-npz", type=Path, default=Path("output/k3_semantic_qat.npz"))
     args = ap.parse_args()
     train(args)
 
