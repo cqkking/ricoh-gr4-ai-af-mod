@@ -1,6 +1,13 @@
 # 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦研究
 
-> **[项目已归档 — 开发终止（2026-12-26） / 更换新方向]**  
+> **[`main` 分支已切换至新一代主动开发方向 — 2026-12-26]**  
+> 先前的 **K-3 III 原厂 `56×56` 显著度权重移植方案** 已完整迁至归档分支 **`archive/k3-56x56-stock`**（提交 `7e359b1`）。  
+> **`main` 当前主线聚焦新一代 CEVA-XM4 现代化 AI 对焦架构**：
+> - **路线 A（`tools/k3_layer_map.py`、`tools/k3_weight_codec.py`、`analysis/k3_layer_map.json`）**：已通过死亡通道指纹实证 `1,139,232 B` DSP 权重为标准小端 `OIHW` `INT16` 排布，并完成 SHA-256 比特级无损解包/重打包编解码器，为 PyTorch INT16 QAT 重训“人眼+猫狗脸”语义头做好准备。
+> - **路线 C（`cqkking/Ricoh-GRMod` 分支 `feat/modern-dsp-af`）**：已完成无锁 Seqlock 状态总线（`ai_state_bus.{h,c}`）、定点 One Euro 平滑、遮挡惯性滑行、主体模式过滤及点触切换框架，编译为 ARMv7-A PIC 运行时并通过 Unicorn 8/8 端到端验证。
+>
+> ---
+> **[历史记录 — 已归档的原厂 K-3 III `56×56` 方案（见 `archive/k3-56x56-stock` 分支）]**  
 > 基于 **Pentax K-3 Mark III `56×56` 权重** 的 **GR IV CEVA-XM4 硬件 DSP 主体识别 AF** 路线（含本仓库与 GRMod v1.21 分支 [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)）已完成全部真机验证，现**正式声明开发终止并归档，后续将更换新方向再进行**。
 >
 > **最终真机实测结论（Batch v1–v8）：**

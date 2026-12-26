@@ -1,6 +1,13 @@
 # Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF Research
 
-> **[Project Archived — Development Terminated (2026-12-26) / Pivoting to New Directions]**  
+> **[Active New Direction on `main` — 2026-12-26]**  
+> The previous **stock Pentax K-3 III `56×56` saliency-weight port** has been cleanly archived on branch **`archive/k3-56x56-stock`** (commit `7e359b1`).  
+> **`main` now tracks the next-generation CEVA-XM4 AI AF architecture**:
+> - **Route A (`tools/k3_layer_map.py`, `tools/k3_weight_codec.py`, `analysis/k3_layer_map.json`)**: Verified `OIHW` `INT16` layout of the `1,139,232 B` DSP weight blob (`Blob 1` + `Blob 2`) with bit-exact SHA-256 unpack/repack codec for custom PyTorch INT16 QAT retraining (face/eye/cat/dog semantic heads).
+> - **Route C (`cqkking/Ricoh-GRMod` branch `feat/modern-dsp-af`)**: Lock-free Seqlock state bus (`ai_state_bus.{h,c}`), fixed-point One Euro smoothing, occlusion coasting, subject mode filtering, and Tap-to-Track — compiled as ARMv7-A PIC (`subjectaf-code.ts`) and verified 8/8 in Unicorn.
+>
+> ---
+> **[Historical Note — Archived Stock K-3 III `56×56` Port (Moved to `archive/k3-56x56-stock`)]**  
 > Development of the **GR IV CEVA-XM4 Hardware DSP Subject AF** port based on **Pentax K-3 Mark III's `56×56` weights** (both this repository and the GRMod v1.21 fork [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)) has been **formally terminated** after full hardware validation, and we are pivoting to new directions.
 >
 > **Final Hardware Validation Conclusions (Batch v1–v8):**
