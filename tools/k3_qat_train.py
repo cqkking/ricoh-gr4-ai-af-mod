@@ -154,8 +154,26 @@ def _build_dataset(args):
             self.samples = []
             print(f"[INFO] Streaming detection-datasets/coco split={split_name} (target {max_items} AF frames)...", flush=True)
             ds = load_dataset("detection-datasets/coco", split=split_name, streaming=True)
-            cat_feat = ds.features["objects"].feature.get("category") if (ds.features and hasattr(ds.features.get("objects"), "feature")) else None
-            names = cat_feat.names if (cat_feat is not None and hasattr(cat_feat, "names")) else None
+            names = None
+            if ds.features and "objects" in ds.features:
+                obj_feat = ds.features["objects"]
+                cat_feat = None
+                if isinstance(obj_feat, dict) and "category" in obj_feat:
+                    cat_feat = obj_feat["category"]
+                elif hasattr(obj_feat, "feature") and isinstance(obj_feat.feature, dict):
+                    cat_feat = obj_feat.feature.get("category")
+                if cat_feat is not None:
+                    if hasattr(cat_feat, "feature") and hasattr(cat_feat.feature, "names"):
+                        names = cat_feat.feature.names
+                    elif hasattr(cat_feat, "names"):
+                        names = cat_feat.names
+            # Fallback 0-indexed COCO-80 class IDs (detection-datasets/coco standard)
+            coco80_fallback = {
+                0: "person", 1: "bicycle", 2: "car", 3: "motorcycle",
+                14: "bird", 15: "cat", 16: "dog", 17: "horse", 18: "sheep", 19: "cow",
+                24: "backpack",
+            }
+            print(f"[INFO] Category names resolved: {len(names) if names else 0} (fallback_map={'off' if names else 'on'})", flush=True)
             seen = 0
             for row in ds:
                 seen += 1
@@ -164,20 +182,27 @@ def _build_dataset(args):
                 cats = objs.get("category", [])
                 kb, kl = [], []
                 for bb, c in zip(bboxes, cats):
-                    cname = names[c].lower() if (names and isinstance(c, int) and 0 <= c < len(names)) else str(c).lower()
+                    if isinstance(c, int):
+                        if names and 0 <= c < len(names):
+                            cname = names[c].lower()
+                        else:
+                            cname = coco80_fallback.get(c, "")
+                    else:
+                        cname = str(c).lower()
                     kind = COCO_ID_TO_AF.get(cname)
                     if kind is not None:
                         kb.append(bb)
                         kl.append(kind)
                 if kb:
-                    # Downscale immediately to 56x56 RGB bytes to save RAM and speed up epochs
                     img = row["image"].convert("RGB")
                     ow, oh = img.size
                     lbl = boxes_to_af_mask(kb, kl, ow, oh, size=size)
                     arr = np.asarray(img.resize((size, size), Image.BILINEAR), dtype=np.uint8)
                     self.samples.append((arr, lbl.astype(np.uint8)))
-                    if len(self.samples) % 250 == 0:
+                    if len(self.samples) % 250 == 0 or len(self.samples) == 1:
                         print(f"  [{split_name}] collected {len(self.samples)}/{max_items} (scanned {seen})", flush=True)
+                elif seen % 500 == 0:
+                    print(f"  [{split_name}] scanned {seen}, kept {len(self.samples)}...", flush=True)
                 if len(self.samples) >= max_items:
                     break
             print(f"[INFO] Kept {len(self.samples)} {split_name} frames (scanned {seen}).", flush=True)
