@@ -29,7 +29,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import k3_weight_codec as codec
-from k3_qat_scaffold import DEFAULT_Q_SHIFTS, build_pytorch_model, make_disk_psf_kernel, quantize_int16
+from k3_qat_scaffold import BLOB1_LAYER_SPECS, DEFAULT_Q_SHIFTS, build_pytorch_model, make_disk_psf_kernel, quantize_int16
 
 COCO_ID_TO_AF = {
     # 0=person (head/upper region -> Ch1, torso -> Ch2)
@@ -226,42 +226,35 @@ def _build_dataset(args):
     return train_ds, val_ds
 
 
-def export_packed_npz(model, out_npz: Path, manifest: dict) -> tuple[bytes, str]:
+def export_packed_npz(model, out_npz: Path, manifest: dict, init_npz: Path | None = None) -> tuple[bytes, str]:
+    init_data = np.load(init_npz) if (init_npz is not None and init_npz.exists()) else None
+    mm = np.clip(np.round(model.mean_map.detach().cpu().numpy().reshape(-1)), 0, 255).astype(np.uint8)
+    assert len(mm) == codec.MAP_BYTES
+    std_map = (
+        np.asarray(init_data["std_map"], dtype=np.uint8).reshape(-1)
+        if init_data is not None and "std_map" in init_data
+        else np.full(codec.MAP_BYTES, 64, dtype=np.uint8)
+    )
     tensors = {
-        "mean_map": np.full(codec.MAP_BYTES, 128, dtype=np.uint8),
-        "std_map": np.full(codec.MAP_BYTES, 64, dtype=np.uint8),
+        "mean_map": mm,
+        "std_map": std_map,
     }
 
-    def copy_conv(layer_name: str, w_tensor, shift: int = 10):
-        w = w_tensor.detach().cpu().numpy().reshape(-1)
-        tensors[layer_name] = quantize_int16(w, q_shift=shift)
-
-    def copy_bias(layer_name: str, b_tensor, target_len: int, shift: int = 8):
-        out = np.zeros(target_len, dtype=np.int16)
-        if b_tensor is not None:
-            b = quantize_int16(b_tensor.detach().cpu().numpy().reshape(-1), q_shift=shift)
-            out[: min(len(b), target_len)] = b[: min(len(b), target_len)]
-        tensors[layer_name] = out
-
-    copy_conv("B1_L1_w_3x64_k3", model.l1.weight, shift=8)
-    copy_bias("B1_L1_b_64", model.l1.bias, 64, shift=8)
-    copy_conv("B1_L2_w_64x64_k3", model.l2.weight, shift=10)
-    copy_bias("B1_L2_b_64", model.l2.bias, 64, shift=8)
-    copy_conv("B1_L3_w_64x64_k3", model.l3.weight, shift=10)
-    copy_bias("B1_L3_b_64", model.l3.bias, 64, shift=8)
-    copy_conv("B1_L4_w_64x64_k3", model.l4.weight, shift=10)
-    copy_bias("B1_L4_b_64", model.l4.bias, 64, shift=8)
-    copy_conv("B1_L5_w_64x128_k3", model.l5.weight, shift=12)
-    tensors["B1_L5_b_64_pad"] = np.zeros(64, dtype=np.int16)
-    copy_conv("B1_L6_w_128x64_k3", model.l6.weight, shift=12)
-    tensors["B1_L6_b_64_pad"] = np.zeros(64, dtype=np.int16)
-    copy_conv("B1_L7_w_64x128_k3", model.l7.weight, shift=12)
-    tensors["B1_L7_b_64_pad"] = np.zeros(64, dtype=np.int16)
-    copy_conv("B1_L8_w_64x3_k1", model.head.weight, shift=12)
-    tensors["B1_L8_pad_64"] = np.zeros(64, dtype=np.int16)
+    for attr, wname, bname, _shape, b_len, q_sh in BLOB1_LAYER_SPECS:
+        layer = getattr(model, attr)
+        w = layer.weight.detach().cpu().numpy().reshape(-1)
+        tensors[wname] = quantize_int16(w, q_shift=q_sh)
+        b_out = np.zeros(b_len, dtype=np.int16)
+        if layer.bias is not None:
+            b_q = quantize_int16(layer.bias.detach().cpu().numpy().reshape(-1), q_shift=0)
+            b_out[: min(len(b_q), b_len)] = b_q[: min(len(b_q), b_len)]
+        tensors[bname] = b_out
 
     for layer in manifest["blob2_head"]["layers"]:
-        tensors[layer["name"]] = np.zeros(layer["len_i16"], dtype=np.int16)
+        if init_data is not None and layer["name"] in init_data:
+            tensors[layer["name"]] = np.asarray(init_data[layer["name"]], dtype=np.int16).reshape(-1)
+        else:
+            tensors[layer["name"]] = np.zeros(layer["len_i16"], dtype=np.int16)
 
     out_npz.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out_npz, **tensors)
@@ -269,7 +262,6 @@ def export_packed_npz(model, out_npz: Path, manifest: dict) -> tuple[bytes, str]
     assert len(blob) == codec.TOTAL_BYTES, f"Bad blob size: {len(blob)} != {codec.TOTAL_BYTES}"
     sha = codec.sha256_hex(blob)
     return blob, sha
-
 
 def train(args):
     import torch
@@ -290,6 +282,9 @@ def train(args):
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers)
 
     model, _ = build_pytorch_model()
+    if args.init_npz is not None and args.init_npz.exists():
+        model.load_from_npz(args.init_npz)
+        print(f"Warm-started K3SemanticBackbone from {args.init_npz}")
     model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
@@ -307,8 +302,8 @@ def train(args):
             gain = 0.8 + 0.4 * torch.rand(xb.size(0), 1, 1, 1, device=device)
             xb = torch.clamp(xb * gain, 0.0, 1.0)
             optimizer.zero_grad(set_to_none=True)
-            logits = model(xb)
-            loss = F.cross_entropy(logits, yb, weight=class_weights)
+            logits_q2 = model(xb * 255.0, quantize=True)
+            loss = F.cross_entropy(logits_q2 * 0.25, yb, weight=class_weights)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
             optimizer.step()
@@ -322,9 +317,9 @@ def train(args):
         with torch.no_grad():
             for xb, yb in val_loader:
                 xb, yb = xb.to(device), yb.to(device)
-                logits = model(xb)
-                val_loss += float(F.cross_entropy(logits, yb, weight=class_weights).item())
-                pred = logits.argmax(dim=1)
+                logits_q2 = model(xb * 255.0, quantize=True)
+                val_loss += float(F.cross_entropy(logits_q2 * 0.25, yb, weight=class_weights).item())
+                pred = logits_q2.argmax(dim=1)
                 mask = yb > 0
                 fg_correct += int((pred[mask] == yb[mask]).sum().item())
                 fg_total += int(mask.sum().item())
@@ -340,7 +335,7 @@ def train(args):
     if best_state is not None:
         model.load_state_dict(best_state)
     manifest = codec.load_manifest()
-    blob, sha = export_packed_npz(model, args.out_npz, manifest)
+    blob, sha = export_packed_npz(model, args.out_npz, manifest, init_npz=args.init_npz)
     meta = {
         "data_mode": args.data_mode,
         "epochs": args.epochs,
@@ -370,6 +365,7 @@ def main():
     ap.add_argument("--disk-psf-max-r", type=int, default=3)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out-npz", type=Path, default=Path("output/k3_semantic_qat.npz"))
+    ap.add_argument("--init-npz", type=Path, default=None, help="Optional stock K-3 III unpacked .npz for warm-start QAT")
     args = ap.parse_args()
     train(args)
 
