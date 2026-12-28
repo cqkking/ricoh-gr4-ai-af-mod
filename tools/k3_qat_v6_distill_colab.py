@@ -530,7 +530,7 @@ def hw_p3_hit_batch(logits_np, valid_np):
 def main():
     torch.backends.cudnn.benchmark = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"=== GR IV v6 Dual-Teacher Distillation QAT (Q2-Fixed) on {device} ===", flush=True)
+    print(f"=== GR IV v6.1 Dual-Teacher Distillation QAT (Q2-Fixed, Balanced FP) on {device} ===", flush=True)
 
     data_root = Path("/content/data")
     wider_train = load_wider_split(
@@ -609,10 +609,10 @@ def main():
     for p in stock_teacher.parameters():
         p.requires_grad_(False)
 
-    epochs = 26
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1.5e-3, weight_decay=1e-4)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
-    cls_weights = torch.tensor([1.0, 4.5, 2.0], device=device)
+    epochs = 24
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1.0e-3, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=5e-5)
+    cls_weights = torch.tensor([1.0, 3.2, 1.8], device=device)
 
     best_score = -1e9
     best_state = None
@@ -658,7 +658,7 @@ def main():
             inter = (head_p * head_gt).sum()
             dice_loss = 1.0 - (2.0 * inter + 1.0) / (head_p.sum() + head_gt.sum() + 1.0)
 
-            loss = loss_ce + 0.35 * dice_loss + 0.35 * loss_stock
+            loss = loss_ce + 0.35 * dice_loss + 0.55 * loss_stock
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
@@ -697,7 +697,7 @@ def main():
         neg_fp = by_src.get("coco_neg", [0, 1])[0] / max(1, by_src.get("coco_neg", [0, 1])[1])
         flw_fp = by_src.get("flower", [0, 1])[0] / max(1, by_src.get("flower", [0, 1])[1])
 
-        score = 0.25 * iou1 + 0.20 * wf_r + 0.25 * cp_r + 0.15 * pet_r + 0.25 * cpet_r - 0.35 * neg_fp - 0.35 * flw_fp
+        score = 0.25 * iou1 + 0.22 * wf_r + 0.25 * cp_r + 0.15 * pet_r + 0.23 * cpet_r - 0.55 * neg_fp - 0.45 * flw_fp
         star = ""
         if score > best_score:
             best_score = score
