@@ -156,6 +156,50 @@ def score_o1(o1_arr, records, peak_max=85, other_max=130, min_local=3, strong_pe
                 wrongs.append((r["fname"], c, b1, lcnt, round(ux,2), round(uy,2)))
     return st, misses, wrongs
 
+
+def eval_hard_neg_600(npz_path, head_scale=1.0):
+    neg_path = BENCH_DIR / "hard_neg_600.npz"
+    if not neg_path.exists():
+        return None
+    d = np.load(neg_path)
+    X_neg = torch.from_numpy(d["X"].astype(np.float32))
+    sources = [str(s) for s in d["sources"]]
+    net, _ = build_pytorch_model()
+    net.load_from_npz(Path(npz_path))
+    if head_scale != 1.0:
+        with torch.no_grad():
+            net.head.weight.mul_(head_scale)
+            net.head.bias.mul_(head_scale)
+    net.eval()
+    with torch.no_grad():
+        logits = net(X_neg, quantize=True).numpy()
+    hm0 = np.round(logits[:, 0, 9:47, :52]).astype(np.int32)
+    hm1 = np.round(logits[:, 1, 9:47, :52]).astype(np.int32)
+    hm2 = np.round(logits[:, 2, 9:47, :52]).astype(np.int32)
+    da, db = hm1 - hm0, hm1 - hm2
+    valid = (da >= 0) & (db >= 0)
+    o1 = np.full(hm0.shape, 512, dtype=np.int32)
+    ea = np.where(da >= 16, 0, EXP_LUT[np.clip(da, 0, 15)])
+    eb = np.where(db >= 16, 0, EXP_LUT[np.clip(db, 0, 15)])
+    o1[valid] = (ea + eb)[valid]
+    c_fp, c_n, f_fp, f_n = 0, 0, 0, 0
+    for i, s in enumerate(sources):
+        m = o1[i]
+        b1 = int(m.min())
+        fired = False
+        if b1 <= 85:
+            pr, pc = np.unravel_index(np.argmin(m), m.shape)
+            r0, r1 = max(0, pr - 5), min(38, pr + 6)
+            c0, c1 = max(0, pc - 5), min(52, pc + 6)
+            if int((m[r0:r1, c0:c1] <= 130).sum()) >= 3:
+                fired = True
+        if s == "coco_neg":
+            c_n += 1; c_fp += int(fired)
+        else:
+            f_n += 1; f_fp += int(fired)
+    return {"coco_fp": c_fp, "coco_n": c_n, "flower_fp": f_fp, "flower_n": f_n,
+            "total_fp": c_fp + f_fp, "total_n": c_n + f_n}
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--npz", type=str, default=None, help="Evaluate a single .npz against pre-condition gate")
@@ -181,7 +225,15 @@ def main():
         pos_n = sum(st[c]["n"] for c in ["human_front", "human_side_back", "pet_cat_dog"])
         pos_tp = sum(st[c]["tp"] for c in ["human_front", "human_side_back", "pet_cat_dog"])
         pos_w = sum(st[c]["wrong"] for c in ["human_front", "human_side_back", "pet_cat_dog"])
-        print(f"Target {args.npz}: Front={st['human_front']['tp']}/{st['human_front']['n']} | Side/Bk={st['human_side_back']['tp']}/{st['human_side_back']['n']} | Pet={st['pet_cat_dog']['tp']}/{st['pet_cat_dog']['n']} | TotalTP={pos_tp}/{pos_n} ({100*pos_tp/pos_n:.1f}%) | WrongLoc={pos_w}")
+        neg = eval_hard_neg_600(args.npz, args.head_scale)
+        tp_pct = 100.0 * pos_tp / pos_n
+        print(f"Target {args.npz}:")
+        print(f"  79-Real-Shots : Front={st['human_front']['tp']}/{st['human_front']['n']} | Side/Bk={st['human_side_back']['tp']}/{st['human_side_back']['n']} | Pet={st['pet_cat_dog']['tp']}/{st['pet_cat_dog']['n']} | TotalTP={pos_tp}/{pos_n} ({tp_pct:.1f}%) | WrongLoc={pos_w} | Miss={len(misses)}")
+        if neg:
+            fp_pct = 100.0 * neg['total_fp'] / neg['total_n']
+            print(f"  600-Hard-Neg  : COCO_Neg={neg['coco_fp']}/{neg['coco_n']} ({100*neg['coco_fp']/neg['coco_n']:.1f}%) | Flower={neg['flower_fp']}/{neg['flower_n']} ({100*neg['flower_fp']/neg['flower_n']:.1f}%) | TotalFP={neg['total_fp']}/{neg['total_n']} ({fp_pct:.1f}%)")
+            gate_ok = (tp_pct >= 84.0) and (pos_w <= 3) and (fp_pct <= 12.0)
+            print(f"  PRE-COND GATE : {'PASS' if gate_ok else 'HOLD/REVIEW'} (criteria: RealTP>=84%, WrongLoc<=3, HardNegFP<=12%)")
         return
 
     suite = [
