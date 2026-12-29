@@ -5,12 +5,12 @@
 
 ## Quick Start A (Recommended): One-Click Download & Write Inside GRMod
 
-In `GRMod_modern_dsp_af.exe` (built from `pr/dsp-modern-af`), toggling **Modern DSP AI AF (One Euro)** ON reveals the built-in **DF_*.BIN generator** inside the feature capsule:
+In `GRMod_modern_dsp_af.exe` (built from `pr/dsp-modern-af`), toggling **Subject Recognition (Hardware DSP)** ON reveals the built-in **3-file generator** inside the feature capsule:
 
-1. Select a weight preset: **`v5_x3.0 (Rec)`** / `v5_x2.5` / `Stock K-3 III`;
-2. Click **Download K-3 III v2.20 & Write** (reuses GRMod's native `/api/firmware/download` proxy straight from Ricoh's site with SHA-256 verification, slices locally, and injects our open-source INT16 Blob 1 weights — zero copyrighted binaries in the repo);
+1. Select a detection style: **`People & Pets (Rec)`** (`v5_x3.0`) / `Balanced` (`v5_x2.5`) / `Pentax Stock` (`stock`);
+2. Click **Download & Write 3 DSP Files** (reuses GRMod's native `/api/firmware/download` proxy straight from Ricoh's site with SHA-256 verification, extracts locally, and injects our open-source INT16 Blob 1 weights — zero copyrighted binaries in the repo);
 3. Choose the **GR IV internal storage `I:\` root** (remove SD card and connect via USB-C — persists across SD swaps) or SD card root to write & verify `DF_EX.BIN`, `DF_ID_S.BIN`, and `DF_IP.BIN`;
-4. Offline fallback: click **Local fwdc233b.bin…** to build from a local file. On camera, LiveView shows a minimal corner OSD badge (`DSP` for ~4 s when ready, persistent `NO DSP` if tripped).
+4. Offline fallback: click **From local firmware…** to build from a local `fwdc233b.bin`. On camera, LiveView shows a minimal corner OSD badge (`DSP` for ~4 s when ready, persistent `NO DSP` if tripped).
 
 ## Quick Start: One-Command DSP Payload Builder (`weights/` + `tools/build_dsp_card.py`)
 

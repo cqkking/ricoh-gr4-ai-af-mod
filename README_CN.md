@@ -5,12 +5,12 @@
 
 ## 快速开始 A（最推荐）：在 GRMod 内一键下载 K-3 III v2.20 并写入 `I:\`
 
-在 `GRMod_modern_dsp_af.exe`（基于 PR 分支 `pr/dsp-modern-af` 构建）中打开 **AI 现代追焦 (CEVA-XM4 One Euro)** 开关后，功能卡片下方会自动展开内置的 **DF_*.BIN 生成器**：
+在 `GRMod_modern_dsp_af.exe`（基于 PR 分支 `pr/dsp-modern-af` 构建）中打开 **AI 主体识别 (硬件 DSP 加速)** 开关后，功能卡片下方会自动展开内置的 **3 文件生成器**：
 
-1. 选择权重预设：**`v5_x3.0 推荐`** / `v5_x2.5 稳健` / `原厂 K-3 III`；
-2. 点击 **「一键下载 K-3 III v2.20 并写入」**（复用 GRMod 原生 `/api/firmware/download` 通道直连理光官网下载并校验 SHA-256，本地提取并注入开源 INT16 权重，仓库不含任何版权二进制）；
+1. 选择识别风格：**`人宠灵敏（推荐）`**（`v5_x3.0`） / `均衡稳健`（`v5_x2.5`） / `宾得原厂`（`stock`）；
+2. 点击 **「一键下载并写入 3 个 DSP 文件」**（复用 GRMod 原生 `/api/firmware/download` 通道直连理光官网下载 K-3 Mark III v2.20 并校验 SHA-256，本地提取并注入开源 INT16 权重，仓库不含任何版权二进制）；
 3. 在目录选择框中直接选中 **GR IV 机身内置存储 `I:\` 根目录**（拔掉 SD 卡后 USB-C 连接电脑可见，换卡不丢）或 SD 卡根目录，自动写入并校验 `DF_EX.BIN`、`DF_ID_S.BIN`、`DF_IP.BIN`；
-4. 离线环境也可点击 **「本地 fwdc233b.bin…」** 从本地文件生成；开启后 LiveView 右上角会显示极简状态角标（正常显示 `DSP` 约 4 秒后隐藏，缺文件熔断后常驻 `NO DSP`）。
+4. 离线环境也可点击 **「从本地固件导入…」** 从本地 `fwdc233b.bin` 生成；开启后 LiveView 右上角会显示极简状态角标（就绪显示 `DSP` 约 4 秒后自动隐藏，缺文件熔断后常驻 `NO DSP`）。
 
 ## 快速开始：一键本地生成 DSP 三文件（`weights/` + `tools/build_dsp_card.py`）
 
