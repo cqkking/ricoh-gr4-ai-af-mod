@@ -1,21 +1,35 @@
-# 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦研究
+# 理光 GR IV：片上 CEVA-XM4 AI DSP 协处理器唤醒与深度学习对焦
 
-> **[`main` 分支已切换至新一代主动开发方向 — 2026-12-26]**  
-> 先前的 **K-3 III 原厂 `56×56` 显著度权重移植方案** 已完整迁至归档分支 **`archive/k3-56x56-stock`**（提交 `7e359b1`）。  
-> **`main` 当前主线聚焦新一代 CEVA-XM4 现代化 AI 对焦架构**：
-> - **路线 A（`tools/k3_layer_map.py`、`tools/k3_weight_codec.py`、`analysis/k3_layer_map.json`）**：已通过死亡通道指纹实证 `1,139,232 B` DSP 权重为标准小端 `OIHW` `INT16` 排布，并完成 SHA-256 比特级无损解包/重打包编解码器，为 PyTorch INT16 QAT 重训“人眼+猫狗脸”语义头做好准备。
-> - **路线 C（`cqkking/Ricoh-GRMod` 分支 `feat/modern-dsp-af`）**：已完成无锁 Seqlock 状态总线（`ai_state_bus.{h,c}`）、定点 One Euro 平滑、遮挡惯性滑行、主体模式过滤及点触切换框架，编译为 ARMv7-A PIC 运行时并通过 Unicorn 8/8 端到端验证。
->
-> ---
-> **[历史记录 — 已归档的原厂 K-3 III `56×56` 方案（见 `archive/k3-56x56-stock` 分支）]**  
-> 基于 **Pentax K-3 Mark III `56×56` 权重** 的 **GR IV CEVA-XM4 硬件 DSP 主体识别 AF** 路线（含本仓库与 GRMod v1.21 分支 [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)）已完成全部真机验证，现**正式声明开发终止并归档，后续将更换新方向再进行**。
->
-> **最终真机实测结论（Batch v1–v8）：**
-> 1. **底层硬件与实时取景 OSD 链路 100% 跑通**：在 GR IV v1.21 上，片上闲置 CEVA-XM4 DSP 点火加载、零冲突 DDR 内存布局、SMP 跨核定时（~91 ms/次）、竖拍重力方向旋转（`0xd8`）以及原生 LiveView OSD 白框注入（`0x53897054`）均已闭环验证——Batch v8 后台连续完成 **~940 次实时 DSP 推理且零崩溃**。
-> 2. **终止原因（模型架构物理上限）**：实拍结果明确证实，瓶颈已不在固件代码，而在 K-3 III 原厂 `56×56` 模型本身。该网络原为单反 30.7 万像素 RGBIr 测光传感器设计，本质上是低分辨率通用前景显著性检测，**没有独立的人脸、人眼或猫眼语义分类头**；在花丛等复杂纹理场景下高对比度背景会直接吸走识别框，侧身易漂移到后背/躯干，猫脸无法稳定检出，继续调参已无实用收益。
-> 3. **本仓库定位与完整实测归档**：保留为 Milbeaut M10V / CEVA-XM4 底层逆向研究、K-3 III DSP 资源切分工具（`DF_EX.BIN` / `DF_ID_S.BIN` / `DF_IP.BIN` / `k3_desc.bin`）与完整真机验证归档。详细实拍数据与定论见 **[`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)**。
->
-> *（如需无需 SD 卡 DSP 文件的轻量 ARM CPU 主体识别，可参考上游 [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59。）*
+> **[最新发布 — `v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3)**  
+> Phase 3.5 CEVA-XM4 DSP AI AF（空间粘性防跳框 + 高置信度 1 帧快锁 + 缺卡/缺文件防死机断路器 + LiveView 极简状态角标），配合我们自主重训的 **`v5_x3.0`** / **`v5_x2.5`** 开源 INT16 Blob 1 权重包。详细测试报告见 **[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md)**。
+
+## 快速开始：一键本地生成 DSP 三文件（`weights/` + `tools/build_dsp_card.py`）
+
+出于版权合规，本仓库**不含任何理光/宾得原厂二进制**，仅维护我们自主训练的纯开源 INT16 Blob 1 权重包（`weights/*.bin.gz`，原始 652.6 KB）。用户只需准备官方 Pentax K-3 Mark III v2.20 固件（`k3III_v220.zip` 或 `fwdc233b.bin`），运行 `tools/build_dsp_card.py`（纯 Python 3 标准库，无需安装任何依赖）即可在本地一键提取、注入权重并校验 SHA-256：
+
+```bash
+# 查看可用开源权重预设
+python3 tools/build_dsp_card.py --list
+
+# 使用默认 v5_x3.0 生成三文件（DF_EX.BIN / DF_ID_S.BIN / DF_IP.BIN）
+python3 tools/build_dsp_card.py k3III_v220.zip --preset v5_x3.0 -o ./dsp_files
+
+# 或生成低误检平衡版 v5_x2.5
+python3 tools/build_dsp_card.py k3III_v220.zip --preset v5_x2.5 -o ./dsp_files
+```
+
+| 预设 | 定位 | 79-Shot 召回 | 600 难负样本误检 | WIDER 人脸 (`w≥8%`) | COCO 人头 / 猫 / 狗 |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`v5_x3.0`** *(默认推荐)* | 高召回（侧脸 / 低头表现最强） | **84.8%** | 14.8% | **92.5%** | 61.9% / 45.1% / 39.8% |
+| **`v5_x2.5`** | 均衡低误检（更少背景误框） | 81.0% | **9.7%** | 91.1% | 53.3% / 31.5% / 28.4% |
+| **`stock`** | Pentax K-3 III v2.20 原厂显著度权重 | — | — | — | 原厂基线 |
+
+### 推荐部署方式：写入相机机身内置存储（`I:\`）
+固件的 `LoadDsp` 会依次检查 `C:\`（SD 卡）和 `I:\`（GR IV 机身内置存储）。**强烈建议将三个文件放到机身内置存储 `I:\` 根目录**，之后随便换卡或机内格式化 SD 卡都不会丢文件：
+1. 拔出 GR IV 的 SD 卡，用 USB-C 数据线连接电脑（弹出机身内置存储盘符 `I:\`）。
+2. 将 `DF_EX.BIN`、`DF_ID_S.BIN`、`DF_IP.BIN` 复制到内置存储**根目录**。
+3. 使用 Releases 中的 `GRMod_modern_dsp_af.exe` 为 GR IV v1.21 固件勾选 **DSP Subject AF** 并刷入相机。
+*（若拔卡或文件缺失，内置断路器会在 3 次检查后自动熔断停用并零延迟回退原厂 AF + FotoNation，不会导致半按对焦死机。）*
 
 [English](README.md) | [简体中文](README_CN.md)
 

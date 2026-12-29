@@ -1,21 +1,35 @@
-# Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF Research
+# Ricoh GR IV: CEVA-XM4 AI DSP Co-Processor Awakening & Deep Learning AF
 
-> **[Active New Direction on `main` — 2026-12-26]**  
-> The previous **stock Pentax K-3 III `56×56` saliency-weight port** has been cleanly archived on branch **`archive/k3-56x56-stock`** (commit `7e359b1`).  
-> **`main` now tracks the next-generation CEVA-XM4 AI AF architecture**:
-> - **Route A (`tools/k3_layer_map.py`, `tools/k3_weight_codec.py`, `analysis/k3_layer_map.json`)**: Verified `OIHW` `INT16` layout of the `1,139,232 B` DSP weight blob (`Blob 1` + `Blob 2`) with bit-exact SHA-256 unpack/repack codec for custom PyTorch INT16 QAT retraining (face/eye/cat/dog semantic heads).
-> - **Route C (`cqkking/Ricoh-GRMod` branch `feat/modern-dsp-af`)**: Lock-free Seqlock state bus (`ai_state_bus.{h,c}`), fixed-point One Euro smoothing, occlusion coasting, subject mode filtering, and Tap-to-Track — compiled as ARMv7-A PIC (`subjectaf-code.ts`) and verified 8/8 in Unicorn.
->
-> ---
-> **[Historical Note — Archived Stock K-3 III `56×56` Port (Moved to `archive/k3-56x56-stock`)]**  
-> Development of the **GR IV CEVA-XM4 Hardware DSP Subject AF** port based on **Pentax K-3 Mark III's `56×56` weights** (both this repository and the GRMod v1.21 fork [`cqkking/Ricoh-GRMod` (`feat/dsp-subjectaf`)](https://github.com/cqkking/Ricoh-GRMod/tree/feat/dsp-subjectaf)) has been **formally terminated** after full hardware validation, and we are pivoting to new directions.
->
-> **Final Hardware Validation Conclusions (Batch v1–v8):**
-> 1. **Hardware & LiveView OSD Pipeline 100% Proven**: On GR IV v1.21, the dormant CEVA-XM4 DSP lifecycle, zero-collision DDR layout, SMP cross-core timing (~91 ms/inference), vertical gravity orientation (`0xd8`), and native LiveView OSD white-box injection (`0x53897054`) all ran reliably—completing **~940 continuous live DSP inferences with 0 crashes** in Batch v8.
-> 2. **Why Development Is Terminated (Model Architecture Ceiling)**: Real-world shooting proved the bottleneck is no longer firmware code, but the Pentax K-3 III `56×56` model itself. Designed for a DSLR 307k RGBIr metering sensor, it acts as a low-resolution generic foreground saliency detector with no dedicated face, eye, or pet semantic heads. In complex scenes (such as floral backgrounds), high-contrast background textures overpower human faces; profile subjects drift onto backs/torsos; and cats remain unreliable. Further post-processing tuning yields zero meaningful UX gain.
-> 3. **Full Archive & Role of This Repository**: Preserved as a complete hardware reverse-engineering record, K-3 III DSP asset slicer (`DF_EX.BIN`, `DF_ID_S.BIN`, `DF_IP.BIN`, `k3_desc.bin`), and end-to-end validation archive. See the full Batch v6–v8 hardware report in **[`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)**.
->
-> *(Looking for the upstream lightweight ARM CPU Subject Recognition AF that needs no SD card DSP files? See [Maxwooow/Ricoh-GRMod](https://github.com/Maxwooow/Ricoh-GRMod) PR #59.)*
+> **[Latest Release — `v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3)**  
+> Phase 3.5 CEVA-XM4 DSP AI AF (spatial hysteresis + confidence-gated 1-frame fast acquire + missing-SD/missing-`DF_*.BIN` circuit breaker + minimal LiveView OSD status badge) paired with our retrained **`v5_x3.0`** / **`v5_x2.5`** open-source INT16 Blob 1 weight packs. See **[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md)**.
+
+## Quick Start: One-Command DSP Payload Builder (`weights/` + `tools/build_dsp_card.py`)
+
+For copyright compliance, this repository stores **zero Ricoh/Pentax binaries** — only our own retrained INT16 Blob 1 neural weights (`weights/*.bin.gz`, 652.6 KB raw). You supply the official Pentax K-3 Mark III v2.20 firmware (`k3III_v220.zip` or `fwdc233b.bin`), and `tools/build_dsp_card.py` (Python 3 stdlib, zero pip dependencies) generates all 3 camera files locally with SHA-256 verification:
+
+```bash
+# List available open-source weight presets
+python3 tools/build_dsp_card.py --list
+
+# Build the 3 files (DF_EX.BIN, DF_ID_S.BIN, DF_IP.BIN) using default v5_x3.0
+python3 tools/build_dsp_card.py k3III_v220.zip --preset v5_x3.0 -o ./dsp_files
+
+# Or build the lower false-positive balanced preset (v5_x2.5)
+python3 tools/build_dsp_card.py k3III_v220.zip --preset v5_x2.5 -o ./dsp_files
+```
+
+| Preset | Profile | 79-Shot TP | 600 Hard-Neg FP | WIDER Face (`w≥8%`) | COCO Head / Cat / Dog |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`v5_x3.0`** *(Default)* | High recall (best for side-profile & downward-gaze) | **84.8%** | 14.8% | **92.5%** | 61.9% / 45.1% / 39.8% |
+| **`v5_x2.5`** | Balanced (lower background false-positive rate) | 81.0% | **9.7%** | 91.1% | 53.3% / 31.5% / 28.4% |
+| **`stock`** | Unmodified Pentax K-3 III v2.20 saliency weights | — | — | — | Baseline |
+
+### Recommended Deployment: Camera Internal Storage (`I:\`)
+`DspService::LoadDsp` checks `C:\` (SD card) and `I:\` (GR IV internal storage). **Copying the 3 files to internal storage `I:\` is strongly recommended** so swapping or formatting SD cards never removes DSP AF:
+1. Remove the SD card from your GR IV and connect the camera to your computer via USB-C.
+2. Copy `DF_EX.BIN`, `DF_ID_S.BIN`, and `DF_IP.BIN` to the **root** of the internal storage drive (`I:\`).
+3. Flash GR IV v1.21 patched with **DSP Subject AF** (`GRMod_modern_dsp_af.exe` from Releases).
+*(If files are missing or removed, the built-in circuit breaker safely latches off after 3 checks and falls back cleanly to stock AF + FotoNation with zero hang.)*
 
 [English](README.md) | [简体中文](README_CN.md)
 

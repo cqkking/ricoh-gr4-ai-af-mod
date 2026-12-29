@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "blob1_bytes": 668416,
+  "k3_v220_expected": {
+    "DF_ID_S.BIN": {
+      "size": 65536,
+      "sha256": "3d3ebf29622323bb4a203347feaf676aeac110a7b1181604270a1ae0c22b0a2a"
+    },
+    "DF_IP.BIN": {
+      "size": 16384,
+      "sha256": "cf409a84f3f2d8fac1491634ecda882c9d76b3439c2423da1b31950463a52067"
+    }
+  },
+  "presets": {
+    "v5_x3.0": {
+      "label": "v5_x3.0 (Default \u2014 High Recall, Side-Profile & Downward-Gaze)",
+      "recommended": true,
+      "blob1_file": "v5_x30_blob1.bin.gz",
+      "blob1_sha256": "446d8b5f6ec3a94084965a45a4c90238986b9e823b8685874b14538093a0ade5",
+      "expected_df_ex_sha256": "39fb5f37abf828f2467372da749990367a692046dad23f7dba5ccdc9fcdb8e17",
+      "metrics": {
+        "79shot_tp_pct": 84.8,
+        "600_hard_neg_fp_pct": 14.8,
+        "wider_face_ge8_pct": 92.5,
+        "coco_head_pct": 61.9,
+        "coco_cat_pct": 45.1,
+        "coco_dog_pct": 39.8,
+        "coco_neg_fp_pct": 17.0
+      }
+    },
+    "v5_x2.5": {
+      "label": "v5_x2.5 (Balanced \u2014 Lower False-Positive Rate)",
+      "recommended": false,
+      "blob1_file": "v5_x25_blob1.bin.gz",
+      "blob1_sha256": "2166ec58557bc9c7ea85c060efc1384b75e9358c901c5bff658deb582c2b8100",
+      "expected_df_ex_sha256": "0c0bec6861e789b07311539f16be07d594cef4e9342c66d08bf7c7a013a67f82",
+      "metrics": {
+        "79shot_tp_pct": 81.0,
+        "600_hard_neg_fp_pct": 9.7,
+        "wider_face_ge8_pct": 91.1,
+        "coco_head_pct": 53.3,
+        "coco_cat_pct": 31.5,
+        "coco_dog_pct": 28.4,
+        "coco_neg_fp_pct": 10.0
+      }
+    },
+    "stock": {
+      "label": "Stock Pentax K-3 III v2.20 Saliency Weights (Unmodified)",
+      "recommended": false,
+      "blob1_file": null,
+      "blob1_sha256": null,
+      "expected_df_ex_sha256": "b16788a16a11ecc2c007d26888a56195b2b4e1bec8aa05b74ea6789803ae8d44",
+      "metrics": {
+        "notes": "Original K-3 III saliency weights extracted directly from fwdc233b.bin"
+      }
+    }
+  }
+}
