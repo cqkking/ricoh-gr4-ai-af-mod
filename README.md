@@ -3,6 +3,15 @@
 > **[Latest Release — `v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3)**  
 > Phase 3.5 CEVA-XM4 DSP AI AF (spatial hysteresis + confidence-gated 1-frame fast acquire + missing-SD/missing-`DF_*.BIN` circuit breaker + minimal LiveView OSD status badge) paired with our retrained **`v5_x3.0`** / **`v5_x2.5`** open-source INT16 Blob 1 weight packs. See **[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md)**.
 
+## Quick Start A (Recommended): One-Click Download & Write Inside GRMod
+
+In `GRMod_modern_dsp_af.exe` (built from `pr/dsp-modern-af`), toggling **Modern DSP AI AF (One Euro)** ON reveals the built-in **DF_*.BIN generator** inside the feature capsule:
+
+1. Select a weight preset: **`v5_x3.0 (Rec)`** / `v5_x2.5` / `Stock K-3 III`;
+2. Click **Download K-3 III v2.20 & Write** (reuses GRMod's native `/api/firmware/download` proxy straight from Ricoh's site with SHA-256 verification, slices locally, and injects our open-source INT16 Blob 1 weights — zero copyrighted binaries in the repo);
+3. Choose the **GR IV internal storage `I:\` root** (remove SD card and connect via USB-C — persists across SD swaps) or SD card root to write & verify `DF_EX.BIN`, `DF_ID_S.BIN`, and `DF_IP.BIN`;
+4. Offline fallback: click **Local fwdc233b.bin…** to build from a local file. On camera, LiveView shows a minimal corner OSD badge (`DSP` for ~4 s when ready, persistent `NO DSP` if tripped).
+
 ## Quick Start: One-Command DSP Payload Builder (`weights/` + `tools/build_dsp_card.py`)
 
 For copyright compliance, this repository stores **zero Ricoh/Pentax binaries** — only our own retrained INT16 Blob 1 neural weights (`weights/*.bin.gz`, 652.6 KB raw). You supply the official Pentax K-3 Mark III v2.20 firmware (`k3III_v220.zip` or `fwdc233b.bin`), and `tools/build_dsp_card.py` (Python 3 stdlib, zero pip dependencies) generates all 3 camera files locally with SHA-256 verification:

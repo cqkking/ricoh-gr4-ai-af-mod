@@ -3,6 +3,15 @@
 > **[最新发布 — `v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3)**  
 > Phase 3.5 CEVA-XM4 DSP AI AF（空间粘性防跳框 + 高置信度 1 帧快锁 + 缺卡/缺文件防死机断路器 + LiveView 极简状态角标），配合我们自主重训的 **`v5_x3.0`** / **`v5_x2.5`** 开源 INT16 Blob 1 权重包。详细测试报告见 **[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md)**。
 
+## 快速开始 A（最推荐）：在 GRMod 内一键下载 K-3 III v2.20 并写入 `I:\`
+
+在 `GRMod_modern_dsp_af.exe`（基于 PR 分支 `pr/dsp-modern-af` 构建）中打开 **AI 现代追焦 (CEVA-XM4 One Euro)** 开关后，功能卡片下方会自动展开内置的 **DF_*.BIN 生成器**：
+
+1. 选择权重预设：**`v5_x3.0 推荐`** / `v5_x2.5 稳健` / `原厂 K-3 III`；
+2. 点击 **「一键下载 K-3 III v2.20 并写入」**（复用 GRMod 原生 `/api/firmware/download` 通道直连理光官网下载并校验 SHA-256，本地提取并注入开源 INT16 权重，仓库不含任何版权二进制）；
+3. 在目录选择框中直接选中 **GR IV 机身内置存储 `I:\` 根目录**（拔掉 SD 卡后 USB-C 连接电脑可见，换卡不丢）或 SD 卡根目录，自动写入并校验 `DF_EX.BIN`、`DF_ID_S.BIN`、`DF_IP.BIN`；
+4. 离线环境也可点击 **「本地 fwdc233b.bin…」** 从本地文件生成；开启后 LiveView 右上角会显示极简状态角标（正常显示 `DSP` 约 4 秒后隐藏，缺文件熔断后常驻 `NO DSP`）。
+
 ## 快速开始：一键本地生成 DSP 三文件（`weights/` + `tools/build_dsp_card.py`）
 
 出于版权合规，本仓库**不含任何理光/宾得原厂二进制**，仅维护我们自主训练的纯开源 INT16 Blob 1 权重包（`weights/*.bin.gz`，原始 652.6 KB）。用户只需准备官方 Pentax K-3 Mark III v2.20 固件（`k3III_v220.zip` 或 `fwdc233b.bin`），运行 `tools/build_dsp_card.py`（纯 Python 3 标准库，无需安装任何依赖）即可在本地一键提取、注入权重并校验 SHA-256：
