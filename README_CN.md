@@ -4,7 +4,7 @@
 
 本项目是一个开源逆向研究与固件补丁项目，用于**唤醒理光 GR IV 机身内置的 CEVA-XM4 硬件 DSP**（Socionext Milbeaut M10V 平台），在**自动区域 AF** 下独立运行神经网络主体识别（人物、猫狗宠物与显著前景主体），配套开源重训的 INT16 权重模型，并已完整集成进 **GRMod 一键工具链**。
 
-- **最新版本**：[`v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3)（适配 GR IV **v1.21**）
+- **最新版本**：[`v1.3.1-dsp-p35-hardened`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.1-dsp-p35-hardened)（适配 GR IV **v1.21**）
 - **上游 GRMod PR**：[`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98)
 - **版权合规说明**：本仓库与 Release **不包含任何理光/宾得官方版权二进制文件**，仅托管我们自训的开源 INT16 Blob 1 权重（`weights/`）与本地提取脚本；官方 K-3 Mark III v2.20 固件由用户在本地直接从理光官网下载并切片。
 
@@ -12,7 +12,7 @@
 
 ## 快速上手（最推荐）：在 GRMod 内一站式完成
 
-1. 从 [`v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3) 下载 **`GRMod_modern_dsp_af.exe`**（或基于 PR `#98` 自行构建）。
+1. 从 [`v1.3.1-dsp-p35-hardened`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.1-dsp-p35-hardened) 下载 **`GRMod_modern_dsp_af.exe`**（或基于 PR `#98` 自行构建）。
 2. 在 GRMod 中打开官方 **GR IV v1.21** 固件，开启 **AI 主体识别 (硬件 DSP 加速)** 开关（与上方 CPU 版 AI 主体识别互斥）。
 3. 开关下方会自动展开内置的 **3 文件生成器**：
    - 选择 **识别风格**：
@@ -41,7 +41,7 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 - **相机设置**：对焦模式设为 **自动区域 AF**，并打开 **人脸检测**（追踪 AF 与连续 AF 保持原厂行为，不劫持）。
 - **LiveView 右上角极简状态角标**：
   - **`DSPAF`**（开机加载成功后显示约 4 秒自动隐藏）：DSP 固件与权重已正常就绪；
-  - **`!DSP AF`**（常驻显示）：未在 microSD 卡根目录检测到 3 个 `.BIN` 文件（本地加固版中连续推理超时 3 次也会切换）。运行时自动回退原厂 AF，并每约 5 秒检测热插拔卡恢复，无需拔电池。
+  - **`!DSP AF`**（常驻显示）：未在 microSD 卡根目录检测到 3 个 `.BIN` 文件（或连续推理超时 3 次以上）。运行时自动回退原厂 AF，并每约 5 秒检测热插拔卡恢复，无需拔电池。
 
 ---
 
@@ -53,8 +53,8 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 | **内存池重定位** | 保留 `Pool[8] ImageAdjustWork` 原厂完整大小 **`0x01210000`（18.06 MB）**，迁至 `0x7ed00000..0x7ff10000`（从 `Heap[14] IMAGE1` 尾部切出，`551.375 MB` → `532.375 MB`，L1 MMU 属性完全一致 `0x14c26`）；`Pool[3] DspFw` 位于 `0x52100000`，`Pool[9] ModifiableAdjustWork`（`0x52810000..0x52930000`）完全未动 |
 | **神经网络与权重** | 56×56 张量内 56×38 3:2 有效窗口（DSP 推理约 92–96 ms / ~10 FPS）；334,147 参数 INT16 Blob 1 U-Net（原始 668,416 B / gzip ~520 KB）经蒸馏与 QAT 重训 |
 | **目标选择（Phase 3.5）** | 空间滞回粘性 + 置信度门控 1 帧快锁，优先锁定人头/猫狗与主体，兼顾显著前景 |
-| **安全与可靠性** | 严格校验 `LoadDsp` 返回值 `lret == 1u`（失败清除 `[svc+4]` bit 1，支持 `C:` → `I:` 回退）、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标（`x=458, w=78`）、`0xc7a4` 诊断块默认关闭；本地加固版新增 `StopDsp` 有界超时与 `ChunkLoader` `DF_EX.BIN` 分块越界校验 |
-| **自动化验证** | GR IV v1.21 真机实测通过（`d2dc3cc`：插卡/拔卡/热插拔恢复）；`d2dc3cc` 11/11 Unicorn 测试通过（本地加固版 12/12），`npm run check` 与 `typecheck` 全部通过 |
+| **安全与可靠性** | 严格校验 `LoadDsp` 返回值 `lret == 1u`（失败清除 `[svc+4]` bit 1，支持 `C:` → `I:` 回退）、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标（`x=458, w=78`）、`0xc7a4` 诊断块默认关闭；并包含 `StopDsp` 有界超时（`0x100000` 次轮询）与 `ChunkLoader` `DF_EX.BIN` 分块越界校验 |
+| **自动化验证** | GR IV v1.21 真机实测通过（`d1210de`：插卡/拔卡/热插拔恢复、连拍/录像/多重曝光/长曝）；**12/12** Unicorn 测试、`npm run check` 与 `typecheck` 全部通过 |
 
 完整技术分析、PR #98 评审修复与实测基准见 [`docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md`](docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md)、[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md) 与 [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)。
 
@@ -88,7 +88,8 @@ ricoh-gr4-ai-af-mod/
 
 ## 版本演进
 
-- **`v1.3.0-dsp-p35-v5x3`（当前版本 — GR IV v1.21，PR #98 `d2dc3cc`）**：`Pool[8] ImageAdjustWork` 完整 18.06 MB 迁至 `0x7ed00000`（`IMAGE1` 尾部）、修复 `LoadDsp` bit 1 误置位、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标、读卡器写入 microSD 引导及 `0xc7a4` 诊断块默认关闭；本地加固版（`StopDsp` 超时、`ChunkLoader` 分块校验、连续超时切 `!DSP AF`）待真机压力实测后推送至 PR #98。
+- **`v1.3.1-dsp-p35-hardened`（当前正式版 — GR IV v1.21，PR #98 `d1210de`）**：GR IV 真机实测通过；包含完整 18.06 MB `Pool[8] ImageAdjustWork` 迁至 `0x7ed00000`（`IMAGE1` 尾部）、`LoadDsp` bit 1 修复、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标（含连续 3 次推理超时切换）、`StopDsp` 有界超时、`ChunkLoader` `DF_EX.BIN` 分块越界校验、读卡器写入 microSD 引导及 `0xc7a4` 诊断块默认关闭。
+- **`v1.3.0-dsp-p35-v5x3`（GR IV v1.21）**：首个集成 GRMod 一键下载 K-3 Mark III v2.20 与本地 `DF_*.BIN` 生成器、Phase 3.5 CEVA-XM4 硬件主体识别及开源重训权重（`v5_x3.0` / `v5_x2.5`）版本，并提交上游 PR [`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98)。
 - **`v1.0.3` – `v1.2.5`（已归档 — GR IV v1.20）**：早期独立补丁与硬件唤醒验证阶段（已整理归档至 `archive/legacy-v120/` 与 `docs/release-notes/`）。
 
 ---

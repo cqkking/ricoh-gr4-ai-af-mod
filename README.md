@@ -4,7 +4,7 @@
 
 An open-source research project and firmware mod that **wakes the Ricoh GR IV's built-in CEVA-XM4 hardware DSP** (Socionext Milbeaut M10V) to run neural-network subject recognition (people, pets, and salient subjects) in **Auto-area AF**, paired with open-source retrained INT16 weights and a built-in one-click setup inside **GRMod**.
 
-- **Latest Release**: [`v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3) (GR IV **v1.21**)
+- **Latest Release**: [`v1.3.1-dsp-p35-hardened`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.1-dsp-p35-hardened) (GR IV **v1.21**)
 - **Upstream GRMod PR**: [`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98)
 - **Copyright Policy**: **Zero copyrighted Ricoh/Pentax firmware binaries** are hosted in this repository or its Releases. Only our own retrained open-source INT16 Blob 1 weights (`weights/`) and local extraction tools are distributed.
 
@@ -12,7 +12,7 @@ An open-source research project and firmware mod that **wakes the Ricoh GR IV's 
 
 ## Quick Start (Recommended): All-in-One via GRMod
 
-1. Download **`GRMod_modern_dsp_af.exe`** from [`v1.3.0-dsp-p35-v5x3`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.0-dsp-p35-v5x3) (or build from PR `#98`).
+1. Download **`GRMod_modern_dsp_af.exe`** from [`v1.3.1-dsp-p35-hardened`](https://github.com/cqkking/ricoh-gr4-ai-af-mod/releases/tag/v1.3.1-dsp-p35-hardened) (or build from PR `#98`).
 2. Open your official **Ricoh GR IV v1.21** firmware in GRMod and toggle **Subject Recognition (Hardware DSP)** ON (mutually exclusive with CPU Subject Recognition).
 3. In the built-in setup panel inside the capsule:
    - Choose a **Detection style**:
@@ -41,7 +41,7 @@ Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_
 - **Camera Settings**: Set Focus Mode to **Auto-area AF** and turn **Face Detection ON**. Tracking AF (mode 5) and Continuous AF (mode 6) are intentionally left untouched.
 - **Minimal LiveView OSD Badge** (top-right corner):
   - **`DSPAF`** (appears for ~4 seconds on startup, then auto-hides): DSP firmware and weights loaded cleanly.
-  - **`!DSP AF`** (stays visible): `DF_*.BIN` files were not found on microSD root (or repeated inference timeouts occurred in local hardening build). The runtime backs off cleanly and probes every ~5 s for hot-inserted cards — no battery pull needed.
+  - **`!DSP AF`** (stays visible): `DF_*.BIN` files were not found on microSD root (or 3+ consecutive inference timeouts occurred). The runtime backs off cleanly and probes every ~5 s for hot-inserted cards — no battery pull needed.
 
 ---
 
@@ -53,8 +53,8 @@ Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_
 | **Memory-Pool Relocation** | Keeps `Pool[8] ImageAdjustWork` at full stock **`0x01210000` (18.06 MB)**, relocated intact to `0x7ed00000..0x7ff10000` (carved from `Heap[14] IMAGE1` tail, `551.375 MB` → `532.375 MB`, identical L1 MMU `attr=0x14c26`). `Pool[3] DspFw` sits at `0x52100000`; `Pool[9] ModifiableAdjustWork` (`0x52810000..0x52930000`) stays untouched |
 | **Neural Network** | 56×38 active 3:2 window inside 56×56 tensor (~92–96 ms / ~10 FPS on DSP); 334,147-parameter INT16 Blob 1 U-Net (`668,416 B` raw / ~520 KB gzip) distilled & QAT-retrained for GR IV |
 | **Target Selection (Phase 3.5)** | Spatial hysteresis + confidence-gated 1-frame fast acquire; prioritizes human/pet heads & bodies, then salient foreground subjects |
-| **Safety & Reliability** | Strict `LoadDsp` `lret == 1u` check (clears stale `[svc+4]` bit 1 on failure, `C:` → `I:` fallback), periodic ~5 s SD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge (`x=458, w=78`), and `0xc7a4` MakerNote dump gated off by default. Local hardening adds `StopDsp` bounded timeout & `ChunkLoader` `DF_EX.BIN` bounds validation |
-| **Verification** | Real GR IV v1.21 hardware test passed (`d2dc3cc`: with SD, without SD, hot-plug recovery); 11/11 Unicorn tests on `d2dc3cc` (12/12 with local hardening), `npm run check` & `typecheck` pass |
+| **Safety & Reliability** | Strict `LoadDsp` `lret == 1u` check (clears stale `[svc+4]` bit 1 on failure, `C:` → `I:` fallback), periodic ~5 s SD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge (`x=458, w=78`), and `0xc7a4` MakerNote dump gated off by default. Includes `StopDsp` bounded timeout (`0x100000` polls) & `ChunkLoader` `DF_EX.BIN` chunk bounds validation |
+| **Verification** | Real GR IV v1.21 hardware test passed (`d1210de`: with SD, without SD, hot-plug recovery, bursts/movie/multi-exp/long-exp); **12/12** Unicorn tests, `npm run check` & `typecheck` pass |
 
 See [`docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md`](docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md), [`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md), and [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md) for full technical reports, PR #98 review fixes, and benchmark data.
 
@@ -88,7 +88,8 @@ ricoh-gr4-ai-af-mod/
 
 ## Release History
 
-- **`v1.3.0-dsp-p35-v5x3` (Current — GR IV v1.21, PR #98 `d2dc3cc`)**: Intact 18.06 MB `Pool[8] ImageAdjustWork` relocated to `0x7ed00000` (`IMAGE1` tail), `LoadDsp` bit-1 fix, ~5 s microSD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge, microSD card-reader UI guidance, and `0xc7a4` dump gated off by default. Local hardening (`StopDsp` timeout, `ChunkLoader` bounds check, timeout-to-`!DSP AF`) staged for hardware verification before the next PR #98 push.
+- **`v1.3.1-dsp-p35-hardened` (Current — GR IV v1.21, PR #98 `d1210de`)**: Hardware-verified release with intact 18.06 MB `Pool[8] ImageAdjustWork` relocated to `0x7ed00000` (`IMAGE1` tail), `LoadDsp` bit-1 fix, ~5 s microSD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge (including 3-timeout switch), `StopDsp` bounded timeout, `ChunkLoader` `DF_EX.BIN` bounds validation, microSD card-reader UI guidance, and `0xc7a4` dump gated off by default.
+- **`v1.3.0-dsp-p35-v5x3` (GR IV v1.21)**: Initial GRMod-native one-click K-3 Mark III v2.20 downloader & local `DF_*.BIN` builder, Phase 3.5 CEVA-XM4 DSP runtime with open-source retrained `v5_x3.0` / `v5_x2.5` weights, and upstream PR [`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98).
 - **`v1.0.3` – `v1.2.5` (Archived — GR IV v1.20)**: Early standalone proof-of-concept patchers and hardware bring-up stages (now archived under `archive/legacy-v120/` and `docs/release-notes/`).
 
 ---

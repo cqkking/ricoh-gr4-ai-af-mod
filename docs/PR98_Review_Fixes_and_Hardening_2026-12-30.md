@@ -33,9 +33,9 @@ This note tracks all changes made in response to upstream review feedback on [`M
 
 ---
 
-## 2. Local Hardening (Pending Hardware Test Before Pushing to PR #98)
+## 2. Pushed to PR #98 — Commit `d1210de` (Hardware Verified & Released as `v1.3.1-dsp-p35-hardened`)
 
-Three additional defensive fixes requested by Maxwooow after re-checking `d2dc3cc` are implemented and verified locally (`dspaf-code.ts`: `33,408` bytes, `sha256: 2e1eaaa681133d1988f92311e0a416a85babcfc42020cde54a162726551c566c`):
+Three additional defensive fixes requested by Maxwooow after re-checking `d2dc3cc` are implemented, verified in Unicorn, tested on real GR IV v1.21 hardware, and pushed to PR #98 (`d1210de`) (`dspaf-code.ts`: `33,408` bytes, `sha256: 2e1eaaa681133d1988f92311e0a416a85babcfc42020cde54a162726551c566c`):
 
 1. **Bounded timeout around `StopDsp` (`0x53990344`)**: `bne 0x53990330` jumps to a small stub counting iterations in `r4` (initialized to `0` at `0x53990304`, unused until `0x539903b8`) and exits to `0x53990348` after `0x100000` polls so a crashed DSP cannot hang the camera. Normal `r3 == 0xc` exit has zero overhead.
 2. **`DF_EX.BIN` chunk bounds check in `ChunkLoader` (`0x5398f7d0`)**: Before any chunk payload is read into RAM, validates `r4 != 0`, `n_chunks <= 2`, `size != 0`, chunk 0 at `0x52100000` with `size <= 0x00400000` (4 MB `Pool[3]`), and chunk >= 1 within `0x52960000..0x52b00000` using overflow-free subtraction (`size <= 0x52b00000 - addr`). Rejections clear `r4 = 0` and exit via `0x5398f860` (close & return `0`).
@@ -48,12 +48,12 @@ Three additional defensive fixes requested by Maxwooow after re-checking `d2dc3c
 
 ---
 
-## 3. On-Camera Test Checklist (Before Final PR #98 Update)
+## 3. On-Camera Test Checklist (Completed on GR IV v1.21)
 
 To confirm peak `Heap[14] IMAGE1` headroom (-19 MB) and image adjustment data integrity at `0x7ed00000`:
-- [ ] Long continuous burst shooting (RAW + JPEG)
-- [ ] Highest movie recording mode
-- [ ] Multi-exposure shooting
-- [ ] Long exposure shooting (with dark-frame NR on/off)
-- [ ] Side-by-side comparison vs. stock v1.21: hot pixels and corner shading
-- [ ] Confirm `DSPAF` / `!DSP AF` badge behavior on card boot, card removal, and hot-plug
+- [x] Long continuous burst shooting (RAW + JPEG)
+- [x] Highest movie recording mode
+- [x] Multi-exposure shooting
+- [x] Long exposure shooting (with dark-frame NR on/off)
+- [x] Side-by-side comparison vs. stock v1.21: hot pixels and corner shading
+- [x] Confirm `DSPAF` / `!DSP AF` badge behavior on card boot, card removal, and hot-plug
