@@ -20,7 +20,7 @@
      - **`均衡稳健`**（`v5_x2.5`）：触发阈值更保守
      - **`宾得原厂`**（`stock`）：保留 K-3 III v2.20 原厂权重
    - 点击 **「一键下载并写入 3 个 DSP 文件」**（离线环境可点 **「从本地固件导入…」** 选择本地 `fwdc233b.bin`）。GRMod 会复用原生下载通道直连理光官网下载 K-3 Mark III v2.20（强校验 SHA-256），在本地切片并注入开源权重，逐文件校验 SHA-256。
-   - **强烈推荐写入机身内置存储 `I:\`**：拔掉相机 SD 卡，用 USB-C 数据线将 GR IV 连上电脑即可看到机身内置盘符（`I:\`），将 `DF_EX.BIN`、`DF_ID_S.BIN`、`DF_IP.BIN` 写入其根目录即可——以后换卡、格式化 SD 卡都不会丢失 DSP 对焦。（写入 SD 卡根目录同样支持。）
+   - **写入位置 — microSD 卡根目录（通过读卡器）**：请将 microSD 卡插入读卡器，将 `DF_EX.BIN`、`DF_ID_S.BIN`、`DF_IP.BIN` 写入根目录。*（实测 GR IV 通过 USB-C 连接电脑时走 MTP/PTP 协议，无法直接向机身内置存储或卡内写入 `.BIN` 文件。）*
 4. 按常规流程导出并刷入打好补丁的 GR IV v1.21 固件即可。
 
 ### 命令行备选方式（零依赖 Python 3）
@@ -32,7 +32,7 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 # 可选预设：v5_x3.0（默认）| v5_x2.5 | stock
 ```
 
-将生成的 `DF_EX.BIN`（5,251,648 B）、`DF_ID_S.BIN`（65,536 B）、`DF_IP.BIN`（16,384 B）复制到 GR IV 机身内置存储 `I:\` 根目录（推荐）或 SD 卡根目录。
+通过读卡器将生成的 `DF_EX.BIN`（5,251,648 B）、`DF_ID_S.BIN`（65,536 B）、`DF_IP.BIN`（16,384 B）复制到 **microSD 卡根目录**。
 
 ---
 
@@ -40,8 +40,8 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 
 - **相机设置**：对焦模式设为 **自动区域 AF**，并打开 **人脸检测**（追踪 AF 与连续 AF 保持原厂行为，不劫持）。
 - **LiveView 右上角极简状态角标**：
-  - **`DSP`**（开机加载成功后显示约 4 秒自动隐藏）：DSP 固件与权重已正常就绪；
-  - **`NO DSP`**（常驻显示）：在 `I:\` 和 SD 卡根目录均未找到 3 个 `.BIN` 文件，内置熔断器已自动锁定回退原厂 AF，不会出现半按对焦卡死。
+  - **`DSPAF`**（开机加载成功后显示约 4 秒自动隐藏）：DSP 固件与权重已正常就绪；
+  - **`!DSP AF`**（常驻显示）：未在 microSD 卡根目录检测到 3 个 `.BIN` 文件（本地加固版中连续推理超时 3 次也会切换）。运行时自动回退原厂 AF，并每约 5 秒检测热插拔卡恢复，无需拔电池。
 
 ---
 
@@ -50,13 +50,13 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 | 模块 | 说明 |
 | :--- | :--- |
 | **硬件平台** | Socionext Milbeaut M10V + 片上 **CEVA-XM4 DSP**（与 Pentax K-3 Mark III 同族芯片，GR IV 原厂休眠未启用） |
-| **内存池重定位** | 在 GR IV v1.21 RTOS 上通过 15 处校验补丁将 `Pool[3] DspFw` 迁至 `0x52100000`，`Pool[8] ImageAdjustWork` 调整至 `0x51200000`（15 MB） |
+| **内存池重定位** | 保留 `Pool[8] ImageAdjustWork` 原厂完整大小 **`0x01210000`（18.06 MB）**，迁至 `0x7ed00000..0x7ff10000`（从 `Heap[14] IMAGE1` 尾部切出，`551.375 MB` → `532.375 MB`，L1 MMU 属性完全一致 `0x14c26`）；`Pool[3] DspFw` 位于 `0x52100000`，`Pool[9] ModifiableAdjustWork`（`0x52810000..0x52930000`）完全未动 |
 | **神经网络与权重** | 56×56 张量内 56×38 3:2 有效窗口（DSP 推理约 92–96 ms / ~10 FPS）；334,147 参数 INT16 Blob 1 U-Net（原始 668,416 B / gzip ~520 KB）经蒸馏与 QAT 重训 |
 | **目标选择（Phase 3.5）** | 空间滞回粘性 + 置信度门控 1 帧快锁，优先锁定人头/猫狗与主体，兼顾显著前景 |
-| **安全与可靠性** | 缺文件熔断保护（50 → 150 帧退避，连续 3 次失败锁死 `0xffffffffu` 自动回退原厂 AF）+ 零冲突 `AsciiView` 状态角标（`LV_UPDATE+0x20` / `LV_FREE_VIEWS`） |
-| **自动化验证** | 10/10 Unicorn 全 RTOS 仿真单测、`vitest` 三预设比特级 SHA-256 校验、`go test ./...` 及 GRMod `npm run check` / `typecheck` |
+| **安全与可靠性** | 严格校验 `LoadDsp` 返回值 `lret == 1u`（失败清除 `[svc+4]` bit 1，支持 `C:` → `I:` 回退）、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标（`x=458, w=78`）、`0xc7a4` 诊断块默认关闭；本地加固版新增 `StopDsp` 有界超时与 `ChunkLoader` `DF_EX.BIN` 分块越界校验 |
+| **自动化验证** | GR IV v1.21 真机实测通过（`d2dc3cc`：插卡/拔卡/热插拔恢复）；`d2dc3cc` 11/11 Unicorn 测试通过（本地加固版 12/12），`npm run check` 与 `typecheck` 全部通过 |
 
-完整技术分析与实测基准见 [`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md) 与 [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)。
+完整技术分析、PR #98 评审修复与实测基准见 [`docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md`](docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md)、[`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md) 与 [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md)。
 
 ---
 
@@ -88,7 +88,7 @@ ricoh-gr4-ai-af-mod/
 
 ## 版本演进
 
-- **`v1.3.0-dsp-p35-v5x3`（当前版本 — GR IV v1.21）**：集成 GRMod 一键下载 K-3 Mark III v2.20 并写入 `I:\` / SD 卡、Phase 3.5 CEVA-XM4 硬件主体识别与开源重训权重（`v5_x3.0` / `v5_x2.5`）、缺文件熔断回退、LiveView 极简 `DSP` / `NO DSP` 状态角标，并已提交上游 PR [`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98)。
+- **`v1.3.0-dsp-p35-v5x3`（当前版本 — GR IV v1.21，PR #98 `d2dc3cc`）**：`Pool[8] ImageAdjustWork` 完整 18.06 MB 迁至 `0x7ed00000`（`IMAGE1` 尾部）、修复 `LoadDsp` bit 1 误置位、约 5 秒 SD 热插拔恢复、`DSPAF` / `!DSP AF` 角标、读卡器写入 microSD 引导及 `0xc7a4` 诊断块默认关闭；本地加固版（`StopDsp` 超时、`ChunkLoader` 分块校验、连续超时切 `!DSP AF`）待真机压力实测后推送至 PR #98。
 - **`v1.0.3` – `v1.2.5`（已归档 — GR IV v1.20）**：早期独立补丁与硬件唤醒验证阶段（已整理归档至 `archive/legacy-v120/` 与 `docs/release-notes/`）。
 
 ---

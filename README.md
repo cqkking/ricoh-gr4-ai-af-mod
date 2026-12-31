@@ -20,7 +20,7 @@ An open-source research project and firmware mod that **wakes the Ricoh GR IV's 
      - **`Balanced`** (`v5_x2.5`) — more conservative threshold
      - **`Pentax Stock`** (`stock`) — unmodified K-3 III v2.20 weights
    - Click **Download & Write 3 DSP Files** (or **From local firmware…** for offline `fwdc233b.bin`). GRMod fetches official Pentax K-3 Mark III v2.20 directly from Ricoh's site (SHA-256 verified), slices `DF_EX.BIN`, `DF_ID_S.BIN`, and `DF_IP.BIN` locally, injects the selected open-source weights, and verifies every file's SHA-256.
-   - **Recommended destination — GR IV Internal Storage (`I:\`)**: remove the SD card from the camera, connect the GR IV to your PC via USB-C so its built-in internal storage mounts (`I:\`), and write the 3 files to its root directory. They persist across SD card swaps and formatting. (Writing to an SD card root also works.)
+   - **Destination — microSD card root (via a card reader)**: insert your microSD card into a card reader and write the 3 files directly to its root directory. *(On real GR IV hardware, USB-C uses MTP/PTP and blocks writing `.BIN` files to internal storage or the card directly.)*
 4. Export and flash the patched GR IV v1.21 firmware as usual.
 
 ### Quick Start (CLI Alternative)
@@ -32,7 +32,7 @@ python3 tools/build_dsp_card.py /path/to/k3III_v220.zip --preset v5_x3.0 -o ./ds
 # Presets: v5_x3.0 (default) | v5_x2.5 | stock
 ```
 
-Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_IP.BIN` (16,384 B) to the GR IV internal storage `I:\` root (recommended) or SD card root.
+Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_IP.BIN` (16,384 B) to the **microSD card root via a card reader**.
 
 ---
 
@@ -40,8 +40,8 @@ Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_
 
 - **Camera Settings**: Set Focus Mode to **Auto-area AF** and turn **Face Detection ON**. Tracking AF (mode 5) and Continuous AF (mode 6) are intentionally left untouched.
 - **Minimal LiveView OSD Badge** (top-right corner):
-  - **`DSP`** (appears for ~4 seconds on startup, then auto-hides): DSP firmware and weights loaded cleanly.
-  - **`NO DSP`** (stays visible): `DF_*.BIN` files were not found on `I:\` or SD root; the built-in circuit breaker has latched off cleanly and fallen back to stock AF with no half-press freeze.
+  - **`DSPAF`** (appears for ~4 seconds on startup, then auto-hides): DSP firmware and weights loaded cleanly.
+  - **`!DSP AF`** (stays visible): `DF_*.BIN` files were not found on microSD root (or repeated inference timeouts occurred in local hardening build). The runtime backs off cleanly and probes every ~5 s for hot-inserted cards — no battery pull needed.
 
 ---
 
@@ -50,13 +50,13 @@ Copy the resulting `DF_EX.BIN` (5,251,648 B), `DF_ID_S.BIN` (65,536 B), and `DF_
 | Component | Details |
 | :--- | :--- |
 | **SoC / Hardware** | Socionext Milbeaut M10V + on-chip **CEVA-XM4 DSP** (same silicon family as Pentax K-3 Mark III; dormant on stock GR IV) |
-| **Memory-Pool Relocation** | Relocates `Pool[3] DspFw` (`0x51200000` → `0x52100000`) and trims `Pool[8] ImageAdjustWork` (`18 MB` → `15 MB` at `0x51200000`) via 15 verified RTOS word patches on GR IV v1.21 |
+| **Memory-Pool Relocation** | Keeps `Pool[8] ImageAdjustWork` at full stock **`0x01210000` (18.06 MB)**, relocated intact to `0x7ed00000..0x7ff10000` (carved from `Heap[14] IMAGE1` tail, `551.375 MB` → `532.375 MB`, identical L1 MMU `attr=0x14c26`). `Pool[3] DspFw` sits at `0x52100000`; `Pool[9] ModifiableAdjustWork` (`0x52810000..0x52930000`) stays untouched |
 | **Neural Network** | 56×38 active 3:2 window inside 56×56 tensor (~92–96 ms / ~10 FPS on DSP); 334,147-parameter INT16 Blob 1 U-Net (`668,416 B` raw / ~520 KB gzip) distilled & QAT-retrained for GR IV |
 | **Target Selection (Phase 3.5)** | Spatial hysteresis + confidence-gated 1-frame fast acquire; prioritizes human/pet heads & bodies, then salient foreground subjects |
-| **Safety & Reliability** | Missing-file circuit breaker (backoff 50 → 150 runs → latch-off `0xffffffffu` after 3 fails) + non-colliding `AsciiView` OSD badge (`LV_UPDATE+0x20` / `LV_FREE_VIEWS`) |
-| **Verification** | 10/10 Unicorn full-RTOS tests, `vitest` bit-exact SHA-256 checks across all 3 detection styles, `go test ./...`, and GRMod `npm run check` / `typecheck` |
+| **Safety & Reliability** | Strict `LoadDsp` `lret == 1u` check (clears stale `[svc+4]` bit 1 on failure, `C:` → `I:` fallback), periodic ~5 s SD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge (`x=458, w=78`), and `0xc7a4` MakerNote dump gated off by default. Local hardening adds `StopDsp` bounded timeout & `ChunkLoader` `DF_EX.BIN` bounds validation |
+| **Verification** | Real GR IV v1.21 hardware test passed (`d2dc3cc`: with SD, without SD, hot-plug recovery); 11/11 Unicorn tests on `d2dc3cc` (12/12 with local hardening), `npm run check` & `typecheck` pass |
 
-See [`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md) and [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md) for full technical reports and benchmark data.
+See [`docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md`](docs/PR98_Review_Fixes_and_Hardening_2026-12-30.md), [`docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md`](docs/Phase35_Benchmark_and_Release_Summary_2026-12-28.md), and [`docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md`](docs/GR4_CEVA_DSP_SubjectAF_Archive_2026-12-26.md) for full technical reports, PR #98 review fixes, and benchmark data.
 
 ---
 
@@ -88,7 +88,7 @@ ricoh-gr4-ai-af-mod/
 
 ## Release History
 
-- **`v1.3.0-dsp-p35-v5x3` (Current — GR IV v1.21)**: GRMod-native one-click K-3 Mark III v2.20 downloader & `I:\` / SD writer, Phase 3.5 CEVA-XM4 DSP runtime with open-source retrained `v5_x3.0` / `v5_x2.5` weights, missing-file circuit breaker, minimal LiveView `DSP` / `NO DSP` OSD badge, upstream PR [`Maxwooow/Ricoh-GRMod#98`](https://github.com/Maxwooow/Ricoh-GRMod/pull/98).
+- **`v1.3.0-dsp-p35-v5x3` (Current — GR IV v1.21, PR #98 `d2dc3cc`)**: Intact 18.06 MB `Pool[8] ImageAdjustWork` relocated to `0x7ed00000` (`IMAGE1` tail), `LoadDsp` bit-1 fix, ~5 s microSD hot-plug recovery, `DSPAF` / `!DSP AF` OSD badge, microSD card-reader UI guidance, and `0xc7a4` dump gated off by default. Local hardening (`StopDsp` timeout, `ChunkLoader` bounds check, timeout-to-`!DSP AF`) staged for hardware verification before the next PR #98 push.
 - **`v1.0.3` – `v1.2.5` (Archived — GR IV v1.20)**: Early standalone proof-of-concept patchers and hardware bring-up stages (now archived under `archive/legacy-v120/` and `docs/release-notes/`).
 
 ---
